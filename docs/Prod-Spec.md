@@ -12,7 +12,8 @@ Dumbledore reviews pull requests and recommends tests. For each PR it gives a de
 - **Pilot owner / stakeholder:** wants measurable evidence on quality, latency, freshness and cost to decide go/no-go.
 
 ## In Scope
-- Index one pilot repository in **one language** into a repository knowledge graph (files, definitions, imports, calls, tests; uncertain links marked as uncertain).
+- **Detect the languages in a repository** (from file extensions and manifests such as `package.json`, `pyproject.toml`, `go.mod`) and index each supported language into one repository knowledge graph (files, definitions, imports, calls, tests; uncertain links marked as uncertain). No language is hard-coded as the default.
+- For files in a language with no analyzer, say so in the result ("not analyzed") instead of implying full coverage.
 - Keep the graph current as commits land, with correct base/head revisions for concurrent PR branches.
 - For a PR: map the diff to graph entities and retrieve callers, dependencies and associated tests within a fixed context budget.
 - Produce structured review findings. Each has the reviewed commit, source locations, reasoning, an actionable suggestion, and a label separating **inferred risk** from **verified behavior**.
@@ -23,7 +24,7 @@ Dumbledore reviews pull requests and recommends tests. For each PR it gives a de
 - Operate the pilot: monitoring, alerts, access controls, retention/deletion, backup and restore.
 
 ## Out of Scope
-- Languages beyond the first pilot language, and repositories beyond the pilot.
+- Languages that have no analyzer yet. They are detected and reported as not analyzed, not guessed at. Repositories beyond the pilot are also out of scope.
 - Auto-merging, auto-approving, or pushing commits to a PR.
 - Running tests when execution has not been approved. In that case it is shown as "unavailable".
 - Training or fine-tuning models.
@@ -36,7 +37,7 @@ Dumbledore reviews pull requests and recommends tests. For each PR it gives a de
 - **External infrastructure** (need not be Rust): graph database, PostgreSQL, object storage, isolated test runner.
 - **Parsing:** Tree-sitter for syntax. Cross-file semantics (what a call really resolves to) need language-aware analysis on top.
 - **Candidate defaults, not confirmed:** GitHub as Git provider, Neo4j as graph database. **[OPEN]**
-- **[OPEN]** Pilot repository, first language, deployment environment, and numeric targets for indexing time, update freshness, review latency, finding usefulness/accuracy and cost.
+- **[OPEN]** Deployment environment and numeric targets for indexing time, update freshness, review latency, finding usefulness/accuracy and cost.
 - **Revision correctness:** a query targets exactly one revision. The system never mixes revisions, and never serves an incomplete index as complete.
 - **Grounding:** every citation is validated against the source at the reviewed commit before it is shown.
 - **Security:** scoped Git credentials, secrets kept out of code and config files, defined retention and deletion of source and results, access controls exercised before the pilot ends.
@@ -82,4 +83,5 @@ Targets are **[OPEN]** until Milestone 1. Each needs a number, a measurement met
 ## Decisions Log
 Format: `YYYY-MM-DD — what was decided; one-line reason.`
 - 2026-12-14 — Spec drafted from docs/MILESTONES.md with candidate defaults left open; the pilot choices belong to Milestone 1.
-- 2026-12-16 — Pilot repo is `rishikeshydv/toolsmith` (first picked `coda`, dropped because it has no PRs); other defaults accepted. First language proposed as TypeScript, pending owner confirmation. Details in docs/pilot/PILOT.md.
+- 2026-12-16 — Pilot repo is `rishikeshydv/toolsmith` (first picked `coda`, dropped because it has no PRs); other defaults accepted. Details in docs/pilot/PILOT.md.
+- 2026-12-16 — Owner decision: no default language. Dumbledore detects a repo's languages and analyzes the ones it has analyzers for; the rest are reported as not analyzed. Reason: the pilot repo is polyglot, and a fixed language would misrepresent coverage.

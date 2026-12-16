@@ -8,7 +8,7 @@ Status: Draft. Every row marked **PROPOSED** is a default chosen so work can con
 | Decision | Value | Status | Reason / what would change it |
 |----------|-------|--------|-------------------------------|
 | Pilot repository | `rishikeshydv/toolsmith` (public, default branch `main`) | **CHOSEN** by owner 2026-12-16 | Platform for building MCP servers. Replaces `rishikeshydv/coda`, which has no PRs. See the baseline in section 1a. |
-| First analyzed language | TypeScript | PROPOSED, **NEEDS OWNER to confirm** | About 1.77 MB of TypeScript versus 257 KB of Python. The earlier Python default came from before the repo was chosen. Python is the alternative (`importer-python/`, 46 `.py` files), but it is a small side component. Tree-sitter supports both; cross-file resolution for TypeScript needs a TypeScript-aware tool (see Architecture.md open questions). |
+| Analyzed languages | **Detected per repository, no default** | DECIDED by owner 2026-12-16 | `toolsmith` is polyglot (about 1.77 MB TypeScript, 257 KB Python, 32 KB Go, 112 KB shell). Dumbledore detects languages and analyzes the ones it has analyzers for; the others are reported as not analyzed. Which analyzers exist at pilot time is a build decision (see Architecture.md open questions). |
 | Git provider | GitHub | PROPOSED | The origin of this repo is on GitHub. |
 | Graph database | Neo4j | PROPOSED | Candidate from the milestones; the Rust driver is evaluated in Milestone 2. |
 | Deployment environment | Local Docker Compose first | PROPOSED | Cheapest way to prove the loop before choosing hosting. |
@@ -37,7 +37,7 @@ Measured through the GitHub API on 2026-12-16, not by cloning, so it reflects `m
 
 **Consequence:** Only one real PR exists. The milestone branches (`m1-foundation` to `m6-export`) look like stacked work, which may give branch-divergence cases, and commit pairs on `main` can fill the rest. I haven't checked how the branches relate to each other or to `main`.
 
-**Mixed-language note:** TypeScript dominates, but the repo also has Python (importer), Go and shell code. The pilot analyzes TypeScript only. Changes in other languages are out of scope, and PRs that touch them must say so instead of implying full coverage.
+**Mixed-language note:** TypeScript dominates, but the repo also has Python (importer), Go (gateway) and shell code. Each file is routed by detected language. A PR that touches a language without an analyzer is reviewed only where analyzers exist, and the result says which files were not analyzed.
 
 ## 2. Scope, permissions, code handling, retention
 
@@ -69,7 +69,7 @@ Baseline to record once the repo is chosen: lines of code, file count, number of
 Defined in `docs/pilot/eval-set/README.md`. The set is version-pinned: every case records a repo, a base SHA and a head SHA, so a reviewer can reproduce it.
 
 ## 5. Open items for the owner
-1. ~~Choose the pilot repository.~~ Done: `rishikeshydv/toolsmith`. **Still open: confirm TypeScript as the first language** (or choose Python).
+1. ~~Choose the pilot repository.~~ Done: `rishikeshydv/toolsmith`. Language: detected per repo, no default (decided).
 2. ~~Confirm or change the other PROPOSED rows.~~ Done: defaults accepted.
 3. Set retention length and numeric targets after a first baseline measurement.
 4. Name a second reviewer who labels evaluation cases independently of whoever builds the system. Today the repo owner is also the system builder, so independence is weak. Say so in any results.

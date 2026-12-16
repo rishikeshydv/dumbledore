@@ -11,7 +11,8 @@ Dumbledore keeps a **versioned knowledge graph** of a repository: files, definit
 |-------|--------|-----|
 | Application backend | Rust workspace | Decided in the milestones. Strong typing, predictable resource use for indexing. |
 | Syntax parsing | Tree-sitter | Fast, incremental, multi-language syntax trees. It only understands syntax within a file. |
-| Cross-file resolution | Language-aware analysis for the first language **[OPEN]** | Tree-sitter can't tell which function a call refers to across files or modules. |
+| Language detection | Extensions plus manifests (`package.json`, `pyproject.toml`, `go.mod`, ...) | Decides, per file, which analyzer runs. No default language. |
+| Cross-file resolution | One language-aware analyzer per supported language, behind a common interface **[OPEN: which tools]** | Tree-sitter can't tell which function a call refers to across files or modules, so each language needs its own resolver. |
 | Graph store | Neo4j (candidate) **[OPEN]** | Mature graph queries. The Rust driver is evaluated in Milestone 2. |
 | Application database | PostgreSQL | Jobs, ingestion state, review results, feedback, audit trail. |
 | Artifact storage | Object storage | Immutable source snapshots and evidence bundles. |
@@ -28,7 +29,7 @@ crates/
   api/            HTTP API, webhook receiver, health checks, auth
   jobs/           Job queue, retries, idempotency, scheduling
   ingest/         Git provider client, commit/PR ingestion, snapshot capture
-  indexing/       Tree-sitter parsing, per-language extractors, orchestration
+  indexing/       Language detection, Tree-sitter parsing, per-language extractors, orchestration
   analysis/       Cross-file resolution, PR diff mapping, context retrieval, review, test recommendation
   graph/          Graph schema, driver wrapper, revision-scoped queries
   review/         Model integration, prompts, structured output, citation validation, staleness
@@ -81,7 +82,8 @@ Format: what was decided, then a one-line reason.
 - **Test execution is optional and sandboxed.** Running generated code is risky. If it's off, the result says "unavailable".
 
 ## Open Questions
-- First language, and which language-aware analysis tool or library provides cross-file resolution from Rust. **[OPEN]**
+- Which analysis tool provides cross-file resolution for each supported language (for the pilot repo: TypeScript, Python, Go) and how it is called from Rust. Detection is easy; accurate resolution per language is the real work, so the supported set grows one language at a time. **[OPEN]**
+- Handling for polyglot repos: edges that cross languages (for example a TypeScript service calling a Go gateway) are likely unresolved at first and are recorded as such. **[OPEN]**
 - Neo4j vs. another graph store, pending a Rust driver evaluation (Milestone 2). **[OPEN]**
 - Git provider and PR integration form (comments, checks, or both). **[OPEN]**
 - Model provider and cost ceiling per review. **[OPEN]**

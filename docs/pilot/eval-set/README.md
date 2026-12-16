@@ -49,7 +49,7 @@ The pilot repo is `rishikeshydv/toolsmith` (see `../PILOT.md`). It has one real 
 |------|------|------|--------|-------------|
 | `toolsmith-1` | `4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392` | `e0ab9eb7ad1cb5c4b8e8bf38771dccf8c0891525` | Open PR #1: "M7-M9: fixes from independent verification, credential guard and importer readiness" (30 files, +2140/-195) | positive (security-sensitive "credential guard"; the diff has not been read) |
 
-That is 1 case against the 20 to 30 target below. Mixed-language changes in a case (Python importer, Go gateway) should be labeled as partly out of scope for the TypeScript-only pilot.
+That is 1 case against the 20 to 30 target below. Each case lists the languages its diff touches. Files in a language with no analyzer are labeled "not analyzed", and expected findings only cover analyzed files.
 
 
 ## Size target
