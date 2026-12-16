@@ -7,8 +7,8 @@ Status: Draft. Every row marked **PROPOSED** is a default chosen so work can con
 
 | Decision | Value | Status | Reason / what would change it |
 |----------|-------|--------|-------------------------------|
-| Pilot repository | `rishikeshydv/coda` (public, default branch `main`) | **CHOSEN** by owner 2026-12-16 | Python CLI/plugin that checks coding-agent work. See the baseline in section 1a. |
-| First analyzed language | Python | CONFIRMED | `coda` is mostly Python (about 402 KB of Python versus under 2 KB each of Shell, Go, TypeScript, Rust and Batchfile). Other languages are out of scope for the pilot. |
+| Pilot repository | `rishikeshydv/toolsmith` (public, default branch `main`) | **CHOSEN** by owner 2026-12-16 | Platform for building MCP servers. Replaces `rishikeshydv/coda`, which has no PRs. See the baseline in section 1a. |
+| First analyzed language | TypeScript | PROPOSED, **NEEDS OWNER to confirm** | About 1.77 MB of TypeScript versus 257 KB of Python. The earlier Python default came from before the repo was chosen. Python is the alternative (`importer-python/`, 46 `.py` files), but it is a small side component. Tree-sitter supports both; cross-file resolution for TypeScript needs a TypeScript-aware tool (see Architecture.md open questions). |
 | Git provider | GitHub | PROPOSED | The origin of this repo is on GitHub. |
 | Graph database | Neo4j | PROPOSED | Candidate from the milestones; the Rust driver is evaluated in Milestone 2. |
 | Deployment environment | Local Docker Compose first | PROPOSED | Cheapest way to prove the loop before choosing hosting. |
@@ -22,15 +22,22 @@ Measured through the GitHub API on 2026-12-16, not by cloning, so it reflects `m
 
 | Fact | Value |
 |------|-------|
-| Files on `main` | 360 |
-| Python files | 118 |
-| Test files (`test_*.py` or `*_test.py`) | 35 |
-| Commits | 28 (all on `main`; the only branch) |
-| Pull requests | **0** |
-| Baseline commit | `ec0ab0cb904d` (full SHA to be pinned when cloned) |
+| Files on `main` | 371 |
+| TypeScript files (`.ts`, `.tsx`) | 146 |
+| TypeScript test files (`*.test.*`, `*.spec.*`) | 40 |
+| Python files / Go files | 46 / 8 |
+| Largest directories | `app/` 177 files, `docs/` 104, `importer-python/` 28, `scripts/` 17, `sandbox/` 15, `gateway/` 10 |
+| Commits on `main` | 100 or more (the API listing stopped at 100; exact count not checked) |
+| Branches | 9: `main`, `mvp`, `m1-foundation`, `m2-import`, `m3-shape`, `m4-run`, `m5-gateway`, `m6-export`, `worktree-m0-decisions` |
+| Pull requests | **1**, still open |
+| Baseline commit (`main`) | `4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392` |
 | Test runtime, machine used for timing | _TBD: measure after cloning_ |
 
-**Consequence:** `coda` has no PR history, so there are no real PRs to build the evaluation set from. Until real PRs exist, a **commit-pair case** stands in for a PR: `base_sha` is a commit's parent and `head_sha` is the commit. This tests retrieval and review on real diffs, but it won't exercise branch divergence or force-pushed heads. Those need real or deliberately created PRs.
+**Open PR #1** ("M7-M9: fixes from independent verification, credential guard and importer readiness"): 30 files changed, +2140 / -195, base `4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392`, head `e0ab9eb7ad1cb5c4b8e8bf38771dccf8c0891525`. This is the first real, reproducible evaluation case. It is also small evidence: one PR cannot measure quality, so more cases are needed.
+
+**Consequence:** Only one real PR exists. The milestone branches (`m1-foundation` to `m6-export`) look like stacked work, which may give branch-divergence cases, and commit pairs on `main` can fill the rest. I haven't checked how the branches relate to each other or to `main`.
+
+**Mixed-language note:** TypeScript dominates, but the repo also has Python (importer), Go and shell code. The pilot analyzes TypeScript only. Changes in other languages are out of scope, and PRs that touch them must say so instead of implying full coverage.
 
 ## 2. Scope, permissions, code handling, retention
 
@@ -62,11 +69,11 @@ Baseline to record once the repo is chosen: lines of code, file count, number of
 Defined in `docs/pilot/eval-set/README.md`. The set is version-pinned: every case records a repo, a base SHA and a head SHA, so a reviewer can reproduce it.
 
 ## 5. Open items for the owner
-1. ~~Choose the pilot repository and language.~~ Done: `rishikeshydv/coda`, Python.
-2. ~~Confirm or change the PROPOSED rows.~~ Done: defaults accepted.
+1. ~~Choose the pilot repository.~~ Done: `rishikeshydv/toolsmith`. **Still open: confirm TypeScript as the first language** (or choose Python).
+2. ~~Confirm or change the other PROPOSED rows.~~ Done: defaults accepted.
 3. Set retention length and numeric targets after a first baseline measurement.
 4. Name a second reviewer who labels evaluation cases independently of whoever builds the system. Today the repo owner is also the system builder, so independence is weak. Say so in any results.
-5. Decide whether to create a few real PRs on `coda` (including a negative one, a force-push and a diverging branch) so milestones 5, 7 and 9 can be tested.
+5. Decide whether to open a few more real PRs on `toolsmith` (including a negative one, a force-push and a diverging branch) so milestones 5, 7 and 9 can be tested. Only PR #1 exists.
 
 ## 6. Verification (from MILESTONES.md)
 - [ ] A reviewer can reproduce the evaluation set from recorded base and head commits.

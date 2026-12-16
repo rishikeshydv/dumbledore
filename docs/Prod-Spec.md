@@ -82,3 +82,4 @@ Targets are **[OPEN]** until Milestone 1. Each needs a number, a measurement met
 ## Decisions Log
 Format: `YYYY-MM-DD — what was decided; one-line reason.`
 - 2026-12-14 — Spec drafted from docs/MILESTONES.md with candidate defaults left open; the pilot choices belong to Milestone 1.
+- 2026-12-16 — Pilot repo is `rishikeshydv/toolsmith` (first picked `coda`, dropped because it has no PRs); other defaults accepted. First language proposed as TypeScript, pending owner confirmation. Details in docs/pilot/PILOT.md.
