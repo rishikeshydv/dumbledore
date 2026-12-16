@@ -1,0 +1,28 @@
+{
+  "id": "toolsmith-9db1ebaf4a",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "28f087b3fdb6af942e4760f42be84c131471d915",
+  "head_sha": "9db1ebaf4af85348f76a1c82af9455147b027874",
+  "language": "markdown",
+  "kind": "negative",
+  "languages_touched": ["markdown"],
+  "relevant_files": ["MILESTONES.md", "docs/plans/M9.md", "docs/plans/P6.md"],
+  "relevant_symbols": [],
+  "relevant_tests": [],
+  "expected_findings": [],
+  "known_non_issues": [
+    "Plan docs/plans/M9.md says the readiness check includes 'calls to known network and database client modules', and MILESTONES.md M9-T1 says 'reaches a database or the network'. The built importer did not implement this; docs/handoff/M9.md on main ('Left') and docs/verification/M9-verification-attempt1.md (D1) record that. This is a gap in the later code, not an error in these docs at head: the plan describes intent and the status row says 'Not started'.",
+    "Plan M9 left two questions open (what counts as an injected parameter; whether a runtime-bound function is saved or only reported). The 'Still open' section matches the one in specs/M9-importer-readiness.md at b7d000a. The later commit c6b2c00 rewrote it to record the owner's answers, which resolves the open items and does not fix a defect.",
+    "MILESTONES.md M9-T2 says 'ToolContext and a configurable list of names' while the spec says the list is of type names. Loose wording, not a contradiction; the handoff matches the type-list reading.",
+    "MILESTONES.md says P6 'starts after P1 and P2, because tiers 2 and 3 need approvals, an audit trail and scoped credentials'; plan P6 decision 6 says tier 3 is never offered and decision 7 says opening a pull request needs no extra Toolsmith approval. The tension is mild and arguable, and P6 decision 8 sequences tier 1 after P1 and P2 anyway. Not a clear defect.",
+    "Cross-links resolve at head: CONTEXT.md, both ADR files and docs/plans/M8.md exist, and docs/plans/M9.md and P6.md are added by this commit. The plans refer to docs/specs/*, which did not exist until the next commit b7d000a, but neither plan links to a spec path.",
+    "ADR 0001 and ADR 0002 are consistent with the plans (a coding agent runs outside Toolsmith, Toolsmith only forwards to an upstream, no write tool before approvals and an audit trail).",
+    "The M9 plan's facts (22 @tool functions, 0 tools made, ctx: ToolContext, a Pydantic model in another file) match the later spec, docs/handoff/M9.md and the verifier's real-folder run. The plan says '24 files' and the handoff '25 files' (models.py plus the tools folder), which is a different count basis and not a contradiction.",
+    "The M9 spec says 104 functions were skipped while the verifier counted 105 with 25 files; that number is in the spec, not in this commit's files.",
+    "The glossary says to avoid 'runtime' for the term Execution type; the plans use 'runtime' in a different sense (the agent's own runtime), so there is no conflict."
+  ],
+  "test_gaps": [],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Negative at medium confidence. None of the three evidence routes produced a finding: no verification or handoff finding concerns these plan texts, no later commit fixes a defect in them, and no broken link or same-SHA contradiction could be shown with exact lines. Closest candidates (the 'network and database check' statement and the P6 'starts after P1 and P2' wording) are in known_non_issues; a reviewer could raise the P6 wording as a nit. Read: the full patch of the 3 files, both ADRs and CONTEXT.md terms at head, the b7d000a specs commit (M9 spec in full), docs/handoff/M9.md and M9-verification-attempt1.md at main, later commits touching the plans (c6b2c00 only fixes status and open questions). Not read: the P6 and M8 specs, docs/plans/M8.md, docs/handoff/M8.md, the M8 verification report, the rest of MILESTONES.md, docs at ref e0ab9eb. Not checked: the P6 plan's claim that GitHub's spec is over 14 MB against a 10 MB request limit, the names containsCredential and the security-score pattern list, and later names such as IMPORTER_INJECTED_TYPES."
+}

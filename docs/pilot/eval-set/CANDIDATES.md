@@ -1,7 +1,7 @@
 # Candidate Evaluation Cases: `rishikeshydv/toolsmith`
 
 Last updated: 2026-12-16
-Status: **Unlabeled.** These are skeletons drawn from the GitHub API (commit metadata, file lists, line counts). No diff has been read, and nothing was cloned. The "likely kind" column is a guess from commit subjects and file types, so a human must confirm or change it when labeling. Once a case is labeled, it moves to `cases/<id>.json` using the format in `README.md`.
+Status: **All 21 candidates now have AI-drafted labels in `cases/<id>.json`** (see `README.md`; none is human-reviewed). This table was written first, from the GitHub API only (commit metadata, file lists, line counts), and its "likely kind" column is the original guess from commit subjects. Where the labeled `kind` differs from the guess, the case file wins: `b7d000aee2` was guessed negative and labeled positive (borderline, see its `label_notes`), and `0402024ac8` was guessed positive and labeled negative (a weak negative).
 
 `toolsmith` has one real PR and no more. Every other case is a **commit pair**: `base` is the commit's first parent, `head` is the commit. All commits are on `main`, so these do not test unmerged PR branches.
 

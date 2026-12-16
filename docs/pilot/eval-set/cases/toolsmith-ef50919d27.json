@@ -1,0 +1,105 @@
+{
+  "id": "toolsmith-ef50919d27",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "2d8823fe0b021b489ccf217019a21e7ecc23ffd1",
+  "head_sha": "ef50919d2717805310941ed8c83aafdbb59bd914",
+  "language": "ts",
+  "kind": "positive",
+  "languages_touched": ["ts"],
+  "relevant_files": [
+    "app/src/server/execution/mcp.ts",
+    "app/src/server/execution/rest.ts",
+    "app/src/server/mcp-service.ts",
+    "app/tests/helpers-mcp.ts",
+    "app/tests/m8-mcp.test.ts"
+  ],
+  "relevant_symbols": [
+    "checkAddress",
+    "guardedFetch",
+    "failure",
+    "withClient",
+    "listUpstreamTools",
+    "executeMcp",
+    "listSchema",
+    "STDIO_NOTE",
+    "MAX_LIST_PAGES",
+    "MAX_UPSTREAM_BYTES",
+    "RestOptions.timeoutMs",
+    "importFromUpstream",
+    "startRawUpstream"
+  ],
+  "relevant_tests": [
+    "test_M8_T3_an_address_that_is_not_http_is_refused_with_the_stdio_explanation",
+    "test_M8_T3_a_web_page_that_is_not_an_mcp_server_is_refused",
+    "test_M8_T3_a_closed_port_is_reported_as_unreachable",
+    "test_M8_T3_a_redirect_is_not_followed",
+    "test_M8_T3_an_upstream_that_never_answers_times_out",
+    "test_M8_T3_a_reply_of_hundreds_of_megabytes_is_cut_off",
+    "test_M8_T3_a_long_tool_result_is_cut_and_marked",
+    "test_M8_T3_a_credential_written_into_the_address_is_refused",
+    "test_M8_T3_descriptions_are_cleaned_and_bad_definitions_are_skipped_with_a_reason",
+    "test_M8_T3_the_upstreams_error_object_is_an_error_result",
+    "test_M8_T3_content_that_is_not_text_is_named_not_returned"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/server/execution/mcp.ts:285-292",
+      "summary": "Tool listing has only a per-page timeout (options.timeoutMs ?? TIMEOUT_MS) and up to MAX_LIST_PAGES=100 pages, with no deadline for the whole listing. An upstream that answers each page just under the timeout and keeps returning nextCursor can hold one import or preview request for roughly 100 x the timeout. This contradicts the commit's own goal that a hostile upstream cannot hang the app.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:fd6ee4f284",
+      "evidence_detail": "Commit fd6ee4f284 (M8 code review fixes) adds LIST_DEADLINE_MS = 60_000 and a shared deadline checked before every page. Each page's timeout becomes Math.min(left, timeout), and it throws upstream_timeout when time is out (patch read). Verification attempt 2 (docs/verification/M8-verification-attempt2.md at e0ab9eb, 'Listing deadline') ran pages of 10 s each that never end: list and import both stop at 60 s with upstream_timeout. The M8-T3 tests only cover a server that never answers at all, not slow endless pages."
+    },
+    {
+      "location": "app/src/server/execution/mcp.ts:261-263",
+      "summary": "withClient rethrows any McpError untouched. The SDK raises McpError(RequestTimeout) when a request after connect (tools/list or tools/call) exceeds its timeout. The callers then misreport it: listUpstreamTools (lines 324-332) turns it into 502 upstream_error 'answered, but not as an MCP server that lists tools', and executeMcp (line 411 onward) treats it as the upstream's own error words and returns a result with status 500 instead of upstream_timeout. Also, a blocked-address error that the SDK wraps in an McpError is not mapped to blockedError(), because sawBlocked is checked only after the McpError branch.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:fd6ee4f284",
+      "evidence_detail": "fd6ee4f284 changes this catch: it checks state.sawBlocked first and throws blockedError(), and for an McpError with code ErrorCode.RequestTimeout it throws AppError(502, 'upstream_timeout', ...) (patch read). The M8-T3 timeout test (an upstream that accepts and never replies) is stopped at connect time by the fetch AbortSignal, so it does not reach the SDK request-timeout path. The failure() message at line 201 also hard-codes '30 seconds', which is wrong when timeoutMs is overridden (nit, the labeler's own observation)."
+    },
+    {
+      "location": "app/src/server/execution/mcp.ts:264-267",
+      "summary": "The finally block closes the client and the agent but never ends the MCP session. Against a stateful Streamable HTTP upstream that hands out mcp-session-id, every one-connection-per-call import, list or call leaves a session open on the upstream until it expires.",
+      "severity": "nit",
+      "confidence": "strong",
+      "evidence": "later-fix:fd6ee4f284",
+      "evidence_detail": "fd6ee4f284 adds `await transport.terminateSession().catch(() => undefined)` in the finally block. Verification attempt 2 ran a stateful upstream and confirmed that each session ended with a DELETE after the fix."
+    },
+    {
+      "location": "app/src/server/execution/mcp.ts:213-217",
+      "summary": "A non-401/403 StreamableHTTPError builds its message from `HTTP ${code}`. For a 200 text/html reply the SDK's code is -1, so the user sees 'the address answered with HTTP -1, which is not how an MCP server answers'. This is misleading error text on one of the new refusal paths this commit adds.",
+      "severity": "nit",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt1.md",
+      "evidence_detail": "Attempt 1 B5 reproduced the 'HTTP -1' message. Attempts 2 and 3 say it is unchanged. The repo documents it as a known low-priority item and does not fix it. The M8-T3 'web page' test uses text/html but asserts only the code and 'stdio', not the wording."
+    },
+    {
+      "location": "app/src/server/mcp-service.ts:61",
+      "summary": "clip(tool.description.trim(), 1024) silently shortens a long upstream description. The import report carries no warning for it (warnings is only set when listed.more is true, lines 76-78), so the saved tool no longer matches what the server listed and the person is not told.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt1.md",
+      "evidence_detail": "Attempt 1 B4 imported a 1,500,000-character description and got 1,024 characters with warnings: [] and skipped: []. Attempts 2 and 3 repeat it as 'unchanged, as declared in the handoff', so it was accepted, not fixed. The M8-T3 hostile-definitions test asserts the length cap but not that a warning is raised."
+    }
+  ],
+  "known_non_issues": [
+    "checkAddress only blocks IP literals (net.isIP). Hostnames are not checked there; resolved addresses are checked at connect time by makeAgent. Attempt 1 ran 127.0.0.1.nip.io and localtest.me against a private-blocked app and both were refused, so there is no DNS-rebinding gap from this alone.",
+    "redirect: 'manual' plus the 3xx check in guardedFetch means a redirect is never followed. This is intended. Attempt 1 ran 302 and 307 to 169.254.169.254 and to loopback, including a redirect after a good initialize.",
+    "The size cap works on streamed chunks through a TransformStream (MAX_UPSTREAM_BYTES = 8 x MAX_RESPONSE_BYTES) and is applied before the body is buffered. Attempt 1 measured a 300 MB reply cut off in 23 ms.",
+    "inputSchema falls back to {type:'invalid'} and name to '' on a malformed tool. This is on purpose so the later toolDefinitionSchema.safeParse skips that tool with a reason instead of failing the whole list.",
+    "Real servers that list dotted tool names (for example github.search) are skipped. This follows Toolsmith's existing name rule and is limitation L3 in attempt 1, not a defect of this commit.",
+    "A hostile upstream that transforms the credential before echoing it (hex, reversed, with spacing) defeats the scrubber (L1 in attempt 1). That is in the scrub code, not in this diff, and is documented as accepted."
+  ],
+  "test_gaps": [
+    "No test covers a timeout after connect: a slow tools/list page or a hung tools/call after a good initialize. The only timeout test uses a server that never replies, so the McpError(RequestTimeout) mapping and the missing list deadline are untested.",
+    "No test for endless or slow pagination (nextCursor forever).",
+    "The flood test (300 MB) asserts only `toBeInstanceOf(AppError)` and elapsed time. It does not check code === 'upstream_too_large', so any AppError would pass.",
+    "No test for a redirect that starts after a successful initialize (the redirect test redirects the first request). Attempt 1 ran this by hand, not as a test.",
+    "No test that a description cut at 1024 characters is reported to the user. The hostile-definitions test checks only the length.",
+    "No test that blocked-address refusal (loopback with allowPrivate false, private ranges, IPv6 forms) still holds for the MCP path in this file. The T3 tests all use allowPrivate: true. The earlier M8-T1/T2 tests were not read, so a block test may exist there."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Findings 1-3 are strong: they rest on the patch of the later commit fd6ee4f284 (mcp.ts diff read). Findings 4 and 5 rest on verification reports only (attempt 1 reproduced them; attempts 2 and 3 say 'unchanged') and no later commit fixes them, so a reviewer may drop them if only strong labels are wanted. The commit 40b5bfddb7 does not touch mcp.ts or mcp-service.ts; its loopback fix is in security-score.ts and was left out. All line numbers come from reading mcp.ts and mcp-service.ts at ef50919; rest.ts was read only through its diff. Nothing was run. The claim that finding 1 could hang a request for up to about 50 minutes at the default 30 s page timeout is derived from the loop bounds, not measured. Not read: the full m8-mcp.test.ts before the T3 block, rest.ts, scrub.ts, makeAgent/isBlockedAddress, docs/handoff/M8.md, and the attempt-2 report text past the B8 section (reads of attempts 1 and 2 were cut off at 10,000 characters, so a finding in the cut-off parts could be missed)."
+}

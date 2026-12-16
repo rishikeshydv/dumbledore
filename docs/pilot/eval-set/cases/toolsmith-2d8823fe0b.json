@@ -1,0 +1,79 @@
+{
+  "id": "toolsmith-2d8823fe0b",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "5a92b12635c5eb480782cddefe708f3bbda332a3",
+  "head_sha": "2d8823fe0b021b489ccf217019a21e7ecc23ffd1",
+  "language": "ts",
+  "kind": "positive",
+  "languages_touched": ["ts", "tsx"],
+  "relevant_files": [
+    "app/src/server/mcp-service.ts",
+    "app/src/server/execution/mcp.ts",
+    "app/src/app/servers/[serverId]/import-panel.tsx",
+    "app/src/app/servers/[serverId]/page.tsx",
+    "app/tests/m8-mcp.test.ts",
+    "app/tests/helpers-mcp.ts"
+  ],
+  "relevant_symbols": [
+    "importFromUpstream",
+    "UpstreamInput",
+    "headersFor",
+    "withClient",
+    "failure",
+    "executeMcp",
+    "listUpstreamTools",
+    "guardedFetch",
+    "scrubNeedles",
+    "scrubAndCut",
+    "resolveSecret",
+    "ImportPanel",
+    "startMcpUpstream"
+  ],
+  "relevant_tests": [
+    "M8-T2 the credential for the upstream",
+    "test_M8_T2_a_bearer_secret_is_sent_on_the_listing_and_on_every_call",
+    "test_M8_T2_basic_and_header_api_key_secrets_are_sent_as_headers",
+    "test_M8_T2_a_query_string_api_key_is_refused_and_nothing_is_saved",
+    "test_M8_T2_a_secret_that_does_not_exist_is_refused",
+    "test_M8_T2_a_reply_that_echoes_the_credential_is_scrubbed_in_every_spelling",
+    "test_M8_T2_an_upstream_that_refuses_the_credential_gives_a_clear_error"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/server/mcp-service.ts:44-47",
+      "summary": "A `secret` that is not a string (for example 5, true, an array or an object) makes the `typeof input.secret === \"string\"` check false. authRef then becomes null and the import goes ahead with no credential and no error. The caller asked for a credential and silently gets none. It should be refused with 400 invalid_input.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:40b5bfddb7",
+      "evidence_detail": "Reported as B6 in M8-verification-attempt1.md: `secret: 5` is ignored and the import proceeds without a credential. Commit 40b5bfddb7 adds a guard that throws 400 invalid_input '\"secret\" must be a secret name' when secret is neither undefined, null nor a string, plus test_M8_verify_a_secret_that_is_not_a_name_is_refused. Attempt 2 reran the fix: 5, true, [\"a\"] and {\"a\":1} each give 400; null and \"\" mean no credential."
+    },
+    {
+      "location": "app/src/server/execution/mcp.ts:309-353",
+      "summary": "Scrubbing only covers the raw value, the full header value, and base64 forms of each (needles from scrubNeedles). An upstream that transforms the credential before echoing it (hex, reversed, letter-spaced, zero-width character inside) returns it unscrubbed to the caller. Needles shorter than 8 characters are dropped, so a short basic-auth username is never scrubbed. The test name claims 'every spelling', which overstates coverage.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt1.md",
+      "evidence_detail": "Limitations L1 and L2 in attempt 1, re-confirmed by running in attempt 3 (hex, reversed, letter-spaced, zero-width spellings returned unscrubbed, also through Try Chat). The reports treat it as an accepted limitation since the upstream already holds the credential; no later fix seen. Rated risk, not bug. A reviewer could reasonably move it to known_non_issues."
+    }
+  ],
+  "known_non_issues": [
+    "failure() checks UnauthorizedError by both `name` and `constructor.name`, and uses `instanceof StreamableHTTPError`. This looks redundant but is deliberate: the SDK's 401 handling can throw UnauthorizedError rather than StreamableHTTPError, and instanceof is more robust than the old name-string comparison.",
+    "headersFor() lower-cases the API-key header name. HTTP header names are case-insensitive, and the test reads `x-api-key` from node's request headers.",
+    "executeMcp builds requestHeaders from Object.keys(headersFor(secret)) mapped to REDACTED, so only header names reach the trace, never values.",
+    "failure() error messages deliberately omit the address and the upstream's message. The 401 test asserts that neither the token nor the port appears in the error.",
+    "The secret is resolved from the vault in importFromUpstream after getServer (the membership check), so a non-member cannot trigger a call or a vault read.",
+    "A query-string API-key secret is refused with unsupported_secret before any tool is saved; the test confirms listTools returns [].",
+    "In the 401 refusal test, `strict` is started and only closed, which looks like dead setup but is harmless."
+  ],
+  "test_gaps": [
+    "No test for a non-string `secret` value (the B6 gap, added later in 40b5bfddb7).",
+    "The scrubbing test covers raw, URL-encoded, base64 and base64url spellings plus the full header. It does not cover hex, reversed or upper-case spellings, nor the isError text, a JSON-RPC McpError message or structuredContent paths (separate code paths in executeMcp, lines 342-344 and 370).",
+    "Scrubbing is only tested with a bearer secret. Basic and API-key secrets are tested for being sent, not for being scrubbed.",
+    "The 401 test only covers import-time listing (the UnauthorizedError path). No test of a 403, of a 401 during callTool, or of the StreamableHTTPError branch.",
+    "No test that another workspace's secret name cannot be used (resolveSecret is scoped to the server's workspaceId); only the 'secret does not exist' 404 is tested.",
+    "No UI test for the Credential dropdown in import-panel.tsx. The new `secrets` prop defaults to [] and page.tsx passes `secrets.data ?? []`."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Finding 1 is strong (reported in attempt 1, fixed later with a test, rerun in attempt 2; lines 44-47 read at head). Finding 2 is a documented limitation, not a fixed defect. Not verified: secrets-service.ts, vault.ts (scrubNeedles, SecretPayload), scrub.ts and execution/call.ts were not read, so the call-time credential flow and scrubNeedles behavior rest on tests and reports; no tests were run; the MCP SDK's 401 behavior is inferred from code and test; whether commits after 40b5bfddb7 changed mcp.ts lines 309-353 was not checked. Not read: report sections on M8-T3 to T6, refresh and draft guards (B2, B7, B8, B9); docs/handoff/*.md; commits ef50919d27, 810901c04f, fd6ee4f284."
+}

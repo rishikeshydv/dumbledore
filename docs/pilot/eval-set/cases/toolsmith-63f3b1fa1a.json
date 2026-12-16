@@ -1,0 +1,71 @@
+{
+  "id": "toolsmith-63f3b1fa1a",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "cc3686d9cc0eb5a1c8afcd77541e31b18037c3c6",
+  "second_parent_sha": "949a0e639cb55daecf31b155353ca75e5fa00216",
+  "head_sha": "63f3b1fa1a0fcfdc78c179377c51534c91a22d0d",
+  "language": "ts+py",
+  "kind": "positive",
+  "languages_touched": ["ts", "py", "md"],
+  "relevant_files": [
+    "app/src/server/isolation/process-pool.ts",
+    "app/src/server/importers/openapi-isolated.ts",
+    "app/src/server/importers/openapi.ts",
+    "app/src/server/importers/python.ts",
+    "app/src/server/services.ts",
+    "app/src/server/importers/openapi-worker-source.ts",
+    "importer-python/src/toolsmith_importer/isolated.py",
+    "app/tests/process-pool.test.ts",
+    "app/tests/m2-deadline.test.ts",
+    "app/tests/m2-import-service.test.ts",
+    "importer-python/tests/test_isolated.py"
+  ],
+  "relevant_symbols": [
+    "MIN_COST",
+    "ProcessPool.priorityOf",
+    "ProcessPool.penalize",
+    "ProcessPool.punish",
+    "parseOpenApiIsolated",
+    "IMPORT_DEADLINE_MS",
+    "checkDeadline",
+    "importTools"
+  ],
+  "relevant_tests": [
+    "test_M3_isolation_one_light_penalty_changes_nothing_but_repeated_ones_do (in process-pool.test.ts; name taken from M2-22.md, test file body not read)",
+    "m2-deadline.test.ts (parser CPU limit; name from M2-21.md)",
+    "m2-import-service.test.ts (storage rule for files; not read in detail)"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/server/importers/openapi-isolated.ts:100-110",
+      "summary": "A parser-limit refusal is charged only penalize(owner, 0.15), and process-pool.ts raised MIN_COST to 1, so one such charge ranks as zero cost. A flood of accounts that each send a spec the parser refuses once every few minutes then looks innocent. Those accounts are never evictable, and a stranger cannot take their queue places.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:da23ea517d",
+      "evidence_detail": "Commit da23ea517d (2026-12-12) reverts the head behavior: penalize(owner) is back to weight 1, MIN_COST goes from 1 to 0.05, and the 0.15 weight is removed. docs/verification/M2-22.md, written against 949a0e6 (the second parent, so part of head), calls this F9, a regression from the commit. With 80 accounts and the deadline-refused flood, everyone was locked out for 8+ minutes. Cold start was 989 s against 425 s in attempt 20. After the cold start the victim and stranger got 3/7 each, against 29/29 and 16/16 before. A same-shape A/B on the real pool class recovered at about 240 s with weight 1 and about 840 s with weight 0.15. M2-22 was only read at ref da23ea517d, not at main or e0ab9eb."
+    },
+    {
+      "location": "app/src/server/isolation/process-pool.ts:88-96, 237-256",
+      "summary": "MIN_COST = 1 is applied to the sum of worker seconds and failure cost. Two 0.15 charges (2 x 5 x 0.15 = 1.5) already cross the threshold, although the DECISIONS text and the penalize doc comment say 'three or more'. Also, a charge that was ignored is only hidden: after one penalize(0.15), any ordinary import over about 0.3-0.6 s of worker time crosses the line for about ten minutes.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M2-22.md",
+      "evidence_detail": "M2-22 (read at da23ea517d) measured 'two charges already count (docs say three)' and a cliff test (cliff22.mts): 1.35 against 0.00 for the same 600 ms job after one light charge. It also found the test only calls penalize() directly, so the importer path is untested. Treat it as the same design flaw as the first finding; a reviewer would not need to name it separately."
+    }
+  ],
+  "known_non_issues": [
+    "F8 under load (the CPU-time limit tripping on valid 15k-20k anchor specs on a busy machine) was documented in M2-21 as FAIL against c19fd31. The head's light charge is the attempt to fix it. The residual accidental-refusal cost is documented as accepted-limit territory, not a new defect in this diff.",
+    "openapi-worker-source.ts is a generated minified bundle (2 lines, about 770 KB). Its contents should not be reviewed; check that it matches the source build instead.",
+    "Linux, one-core-type machines and pool floods were not tested by the M2-21 verifier. That is a gap in the verification, not a defect.",
+    "In services.ts, importTools now stores files only when at least one tool is created. Duplicate-only imports store nothing. M2-21 verified this (storage15.py, 409 file_changed cases). The taken-names query keeps isNull(tools.removedAt) from the first parent."
+  ],
+  "test_gaps": [
+    "No test covers the importer path openapi-isolated.ts -> pool.penalize(owner, 0.15), the refused job's own worker time, two light charges, or a flood made of light charges (M2-22 O1).",
+    "The unit test for MIN_COST only calls penalize() directly.",
+    "M2-21 says no test covers the pool charge for a deadline refusal."
+  ],
+  "merge_notes": "Merge base is c1e0d92b7e6d82de1cbc33151ed22823ca21f6e1. The first-parent side is 56 commits and 160 files; the second-parent side (m2-import) is 8 commits and 23 files. For this case the reviewed diff is defined as first parent to head. (1) Files changed on BOTH sides: .env.example, .gitignore, app/src/server/importers/openapi-worker-source.ts, app/src/server/services.ts, docs/DECISIONS.md. (2) Resolution: for .env.example and .gitignore, head matches the first parent (neither is in the merge's 21-file diff), so both sides evidently made the same change. For services.ts, the merge's diff against the first parent is +38/-21, the same hunks as the second side's importTools change, applied on top of the first parent's isNull(tools.removedAt) filter: it looks like a clean textual merge, but hunks were compared and no byte diff was run. DECISIONS.md: head is +70 over the first parent (the second side's additions) and +217 over the second parent (the first side's additions), which looks like both sets of sections kept. For openapi-worker-source.ts, head differs from both parents (+1/-1 against each; 769741 bytes against 769686 for the first parent and 766409 for the second). Both sides edited the same single-line bundle and head's minified identifiers differ from both parents, so the result looks like a regeneration with the bundle build script, not a textual merge; this was not rebuilt to prove it. (3) Evil merge check: all 21 files in the merge diff against the first parent are among the second side's 23 changed files, so nothing came from outside the two parents. The only suspect is the regenerated bundle. Besides that, docs/handoff/M2.md and the M2-14 to M2-21 reports arrive from the second parent, and the first-parent side contains no M2-22 material.",
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "The first finding is the one with solid evidence (a later fix that reverses it, plus a verification report); the second is a refinement of the same defect. Not verified: the worker bundle was not rebuilt, so it is unknown whether the regenerated bundle is byte-identical to what the build script produces; services.ts and DECISIONS.md were not byte-diffed against each parent; e0ab9eb7 versions of docs/verification and docs/handoff were not compared with what was read (M2-20 and M2-21 at head, M2-22 at da23ea5); M2-14 to M2-19 were not read and may hold findings about pool code already fixed within the second parent; line ranges were read at head for process-pool.ts and openapi-isolated.ts only; Python (isolated.py) and python.ts were not read and nothing is claimed about them; test names come from the verification reports, not the test files."
+}

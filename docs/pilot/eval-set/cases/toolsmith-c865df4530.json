@@ -1,0 +1,85 @@
+{
+  "id": "toolsmith-c865df4530",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "7bf8448f5051b39fcf98e6f2e459160141c97382",
+  "head_sha": "c865df453002e77cc2af114b35483768e864ecab",
+  "language": "py",
+  "kind": "positive",
+  "languages_touched": ["py"],
+  "relevant_files": [
+    "sandbox/src/toolsmith_sandbox/harness.py",
+    "sandbox/tests/test_classes_runtime.py"
+  ],
+  "relevant_symbols": [
+    "_json_default",
+    "_write",
+    "_hints",
+    "_structured",
+    "_coerce",
+    "_coerce_class",
+    "_call",
+    "_MAX_COERCE_DEPTH"
+  ],
+  "relevant_tests": [
+    "test_M9_T3_a_dataclass_parameter_is_built_from_json",
+    "test_M9_T3_namedtuple_enum_typeddict_and_optional_parameters",
+    "test_M9_T3_a_model_with_validate_and_dump_methods_is_used",
+    "test_M9_T3_dataclass_enum_and_tuple_results_become_json",
+    "test_M9_T3_a_value_of_the_wrong_shape_is_a_normal_error"
+  ],
+  "expected_findings": [
+    {
+      "location": "sandbox/src/toolsmith_sandbox/harness.py:145-152",
+      "summary": "_coerce_class runs isinstance(value, hint) unguarded. A parameter hinted typing.Any gets here because Any is a class on Python 3.11+, and isinstance(x, typing.Any) raises TypeError. _coerce has no early return for Any or object, so every tool with an Any or object parameter fails on every call. Other hints that cannot be used with isinstance fail the same way.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:411cb8675fb6124d15629a3b6f78fc5174307d38",
+      "evidence_detail": "The patch adds `if hint is typing.Any or hint is object: return value` to _coerce and wraps the isinstance in try/except TypeError, plus test_M9_review_any_and_object_parameters_still_work. docs/handoff/M9.md (ref main) calls it a regression where every tool with an Any or object parameter failed on each call. M9-verification-attempt1.md says the bug is gone."
+    },
+    {
+      "location": "sandbox/src/toolsmith_sandbox/harness.py:97-102",
+      "summary": "_hints is all-or-nothing. If one hint cannot be resolved (a name imported only under TYPE_CHECKING), get_type_hints raises and {} is returned. The other parameters then get no coercion and the function receives raw dicts instead of its dataclasses or models.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:411cb8675fb6124d15629a3b6f78fc5174307d38",
+      "evidence_detail": "_hints now falls back to reading each annotation one by one, using the module scope and class scope. The new test test_M9_review_one_unresolvable_hint_does_not_switch_coercion_off uses `a: Gone` (unresolvable) next to `order: Order`. docs/handoff/M9.md lists it among the review fixes."
+    },
+    {
+      "location": "sandbox/src/toolsmith_sandbox/harness.py:122-131",
+      "summary": "In a Union, a plain scalar is tried against the members in declared order. For `str | Color` or `Union[int, Color]` with 'red', the str or int member accepts it first and the Enum member is never built. The function then gets a string where its schema offered an Enum.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:411cb8675fb6124d15629a3b6f78fc5174307d38",
+      "evidence_detail": "For non-dict, non-list values the fix sorts the Enum members first. The new test test_M9_review_a_scalar_becomes_the_enum_member_in_a_union checks `mode: str | Color` and `Union[int, Color]`, and the expected type is Color for both."
+    },
+    {
+      "location": "sandbox/src/toolsmith_sandbox/harness.py:132-135, 143-144",
+      "summary": "Only the origins list, set, frozenset and dict are built element-wise. A parameter hinted Sequence[Item], Iterable[Item], Collection[Item], MutableSequence[Item], AbstractSet[Item] or Mapping[str, Item] receives raw dicts. The importer schema describes these as arrays or objects of Item, so the function fails with AttributeError: 'dict' object has no attribute 'name'.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:40b5bfddb7",
+      "evidence_detail": "The later commit 40b5bfddb7 adds _SEQUENCE_ORIGINS, _MAPPING_ORIGINS and the abc.Set origins to _coerce. docs/verification/M9-verification-attempt1.md (bug 2) reproduced it by running it. Attempt 2 reran it and found it fixed, including 200,000 items."
+    }
+  ],
+  "known_non_issues": [
+    "Untrusted JSON cannot choose which code runs. It only fills constructor arguments for classes the tool's own code defines. At head there is no eval, no import by name and no getattr by a JSON-supplied key. Recursion is capped by _MAX_COERCE_DEPTH = 32. Verification attempt 1 hostile tests (D4) found no code execution.",
+    "Class-typed values are not validated against the schema in the sandbox. A wrong type passes through as raw JSON. This is by design; the gateway enforces the schema (M9-verification-attempt1.md). The all-members-fail fall-through at line 131 and the zip(strict=False) truncation of fixed-length tuples at line 140 are covered by the same design.",
+    "_json_default returns enum .value and dataclasses.asdict output. Nested enums inside the asdict result are handled because json.dumps calls the default hook again. A set or a date still raises TypeError, which is deliberate and documented.",
+    "The model_dump(mode='json') call falls back to model_dump() on TypeError. That supports Pydantic v1 style models and is not a bug.",
+    "The importer-side bugs in the same reports are not defects in this diff: field(init=False) offered as an input, a class rebound later, ToolContext imported under an alias, and runnable/runtime-bound verdicts."
+  ],
+  "test_gaps": [
+    "At head no test covers Any or object parameters. This hole let the Any regression through, and the review-fix test was added later.",
+    "At head no test covers a Union holding an Enum with a scalar value, or a hint that cannot be resolved.",
+    "At head no test covers Sequence, Mapping or Iterable of dataclasses.",
+    "No test covers set or frozenset parameters, the variadic tuple[X, ...] form, fixed tuples, or Annotated. The depth cap of 32 is not tested.",
+    "No test covers the parse_obj path, or a TypedDict with nested class fields.",
+    "No test covers a NamedTuple built from a JSON list (hint(*value)). Only the object form is tested.",
+    "No test covers positional-only parameters combined with coercion.",
+    "No test covers results holding a nested enum inside a dataclass, or a model_dump that raises for other reasons.",
+    "The pydantic test uses a hand-written stand-in class, not real pydantic. Real pydantic behavior (string '7' coerced to 7, ValidationError) was only checked in verification attempt 1."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "STRONG POSITIVE: all four findings are backed by later commits (411cb86 for 1-3, 40b5bfddb7 for 4), and the labeler found no further objective defect at head. Read: the head patch, the full _coerce/_coerce_class/_hints code at head (line numbers accurate to about one line), the 411cb86 sandbox patch in full, the harness patch of 40b5bfddb7, verification attempt 1 on main, and attempts 2 and 3 at ref e0ab9eb (grepped for harness and coercion lines only). Not verified: nothing was run; whether isinstance(x, typing.Any) raises depends on the Python version (it does on 3.11 and later) and the sandbox's Python version was not checked, so the Any regression rests on the handoff text. 40b5bfddb7 also touched template-source.ts, and 411cb86 touched a regenerated copy of the harness there; neither was read. Not read: other milestones' docs and handoffs, importer-python code, the M5 sandbox pinning behavior, the remaining verification reports."
+}

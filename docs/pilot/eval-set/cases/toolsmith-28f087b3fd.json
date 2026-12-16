@@ -1,0 +1,30 @@
+{
+  "id": "toolsmith-28f087b3fd",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "0d8a537efd467c03002dbbd6c0ad1ad07205e487",
+  "head_sha": "28f087b3fdb6af942e4760f42be84c131471d915",
+  "language": "markdown",
+  "kind": "negative",
+  "languages_touched": ["markdown"],
+  "relevant_files": [
+    "docs/adr/0002-coding-agents-run-outside-toolsmith.md",
+    "CONTEXT.md",
+    "docs/adr/0001-new-tool-kinds-forward-they-do-not-host.md"
+  ],
+  "relevant_symbols": [],
+  "relevant_tests": [],
+  "expected_findings": [],
+  "known_non_issues": [
+    "ADR 0002 does not contradict ADR 0001. 0001 says Toolsmith hosts only sandboxed Python and forwards calls to upstreams, never running a user's code or credentials. 0002 says it 'follows ADR 0001' and applies the same rule to agents (the agent runs elsewhere and connects to a Toolsmith MCP endpoint).",
+    "The new glossary entry 'Coding agent' (CONTEXT.md:62-66) is consistent with the earlier glossary commit 6362b1494a. Its 'Upstream' entry says 'Toolsmith does not host an upstream's code', and a coding agent is a client of Toolsmith, not an upstream.",
+    "The ADR names things that do not exist yet (approvals, scoped credentials, an audit trail). This is deliberate: the ADR's own Consequence line gates write and execute tools until approvals and an audit trail exist, and later plan docs place them in P1/P2 and start P6 after them.",
+    "Later plan docs agree with the ADR: docs/plans/P6.md decisions 1, 4 and 6 and the MILESTONES.md P6 section match ADR 0002, and MILESTONES.md links to both ADR files by correct paths that exist at head and at main.",
+    "ADR 0002 contains no links, so there is nothing to break. The 'Avoid' words (Orchestrator, builder agent, mcp-orchestrator) are not used as glossary terms elsewhere that the labeler saw.",
+    "Cosmetic: two blank lines before '## Agents' in CONTEXT.md; not worth reporting.",
+    "Neither ADR 0002 nor CONTEXT.md was modified after this commit, so no later fix exists, and no docs/DECISIONS.md text contradicts ADR 0002."
+  ],
+  "test_gaps": [],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Negative at medium to high confidence. Read: the commit patch, ADR 0001 and CONTEXT.md at head, patches of 6362b1494a, 9db1ebaf4a and b7d000aee2, history of ADR 0002 and CONTEXT.md, grep hits in docs/DECISIONS.md. Not read: docs/verification/*.md and docs/handoff/*.md contents (so a verification note touching this content cannot be ruled out), all of docs/DECISIONS.md, README.md, plan files M0-M8. Two claims in the ADR (which agent types connect to a Toolsmith MCP endpoint, and that versioned tool sets and a score exist today) were checked only against later docs, not the product. The head tree already contains M0-M8 artifacts, which looks odd for a commit before the M9 and P6 docs; the ordering was not investigated and does not change the verdict."
+}

@@ -45,21 +45,28 @@ A fixed collection of labeled PRs used to measure Dumbledore. It is version-pinn
 ## Candidate cases from `rishikeshydv/toolsmith`
 The pilot repo is `rishikeshydv/toolsmith` (see `../PILOT.md`). It has one real PR so far. Cases beyond that are commit pairs (`base_sha` = parent, `head_sha` = commit), picked from the milestone branches and `main` once someone reads the diffs. The `kind` of any case is a guess until it is labeled.
 
-Twenty-one unlabeled candidates (1 real PR, 20 commit pairs) are listed with full SHAs in [`CANDIDATES.md`](CANDIDATES.md). They were drawn from GitHub API metadata only; no diffs were read. A candidate becomes a case once it is labeled and written to `cases/<id>.json`.
+Twenty-one candidates (1 real PR, 20 commit pairs) are listed with full SHAs in [`CANDIDATES.md`](CANDIDATES.md). They were drawn from GitHub API metadata, then each was labeled by an AI agent that read the diff, the verification reports and the later commits. The result is one file per case in `cases/<id>.json`.
 
-**Draft cases so far: 7** (2 with findings that have solid evidence, 2 weak or low-signal positives, 3 negatives). All were labeled by an AI (`labeled_by: "claude (draft, unreviewed)"`) and none has a second reviewer, so none counts as an approved case yet. The M1 verification needs independent human review.
+**Draft cases: 21** (15 positive with 61 findings in total, 6 negative). All carry `labeled_by: "claude (draft, unreviewed)"` and `reviewed_by: null`, so **none counts as an approved case yet**. The M1 verification needs independent human review. Each case file has a `label_notes` field listing what the labeler did not read or verify. Check it before trusting a label.
 
-| Case | Kind | Strength |
-|------|------|----------|
-| `toolsmith-7bf8448f50` | positive, 4 findings | findings 1-2 strong (fixed by a later review commit), 3-4 medium |
-| `toolsmith-fd6ee4f284` | positive, 3 findings | low-signal: one low-severity finding with report evidence, two weaker |
-| `toolsmith-pr-1` | positive, 4 findings | weak: all are documented residuals, not new defects |
-| `toolsmith-0402024ac8` | negative | weak negative ("no known defect") |
-| `toolsmith-9be3218af6` | negative | pure formatting, read line by line |
-| `toolsmith-d4dc0ee0f6` | negative | placeholder-only `.env.example`; one unresolved note |
-| `toolsmith-4bedb4d032` | negative | docs-only |
+| Strength | Cases |
+|----------|-------|
+| Strong: most findings backed by a later fix commit or a run-confirmed report | `33a0484c2e` (5), `5060210baf` (4), `c865df4530` (4), `5a92b12635` (6), `40b5bfddb7` (5), `411cb8675f` (6), `cae60d09dd` (4), `ef50919d27` (5), `7bf8448f50` (4) |
+| Mixed: one solid finding plus weaker ones | `2d8823fe0b` (2), `63f3b1fa1a` (2, a merge) |
+| Weak or borderline: documented residuals or spec-vs-build gaps, no strong evidence | `toolsmith-pr-1` (4), `fd6ee4f284` (3), `76a87d209f` (3), `b7d000aee2` (4; the labeler suggests a reviewer may prefer negative) |
+| Negative | `4bedb4d032` (docs-only), `9be3218af6` (pure formatting, read line by line), `d4dc0ee0f6` (placeholder-only `.env.example`, one unresolved note), `28f087b3fd` (ADR, medium-high confidence), `9db1ebaf4a` (plans, medium confidence), `0402024ac8` (weak: "no known defect") |
 
-That is 7 draft cases against the 20 to 30 target below. Fourteen candidates remain unlabeled.
+The number in brackets is the finding count. All SHAs in the case files were checked against `CANDIDATES.md` and match.
+
+**Known weaknesses of this set**
+- **Findings overlap.** Several cases share the same underlying defect. `411cb8675f` findings 2 and 3 repeat `c865df4530` finding 4 and `7bf8448f50` finding 3. `40b5bfddb7` findings 1 and 2 are two sides of one regex list. The 61 findings are therefore not 61 independent defects, so do not count them that way in scoring.
+- **Negatives are mostly easy.** Four of the six are docs or config changes. Only `9be3218af6` (formatting) is a code change where a reviewer could be tempted to complain. A set that cannot catch false alarms on real code changes will flatter the tool.
+- **Narrow time and topic range.** Almost all cases come from three milestones (M7 to M9) plus M4, M5 and M8 security work in the same repo, written by the same author in a few days.
+- **Evidence is mostly the repo's own verification rounds.** See the ground-truth rule below.
+- **Some evidence is a commit message, not a read patch.** `40b5bfddb7` cites `78a08fa4` and `e0ab9eb7`, which are PR #1 commits that are not on `main`; the labeler read their messages and the reports but not their patches. Its `label_notes` says so.
+- **Nothing was run.** Labelers read code, patches and reports through the GitHub API. No test suite was executed. Line numbers were read from the head version, with a few stated exceptions where a range is approximate (for example the `docs/DECISIONS.md` range in `5060210baf`).
+
+Set size is now inside the 20 to 30 target below, but the target is about reviewed cases, and 0 are reviewed.
 
 **Ground-truth rule used for the drafts:** a finding is listed only if there is independent evidence: a verification report or handoff entry, or a later fix commit. A finding that exists only in the labeler's own reasoning is left out. This keeps labels honest but biases the set toward bugs that the repo's own verification rounds already found, so it will understate what a good reviewer could find. Each case lists the languages its diff touches. Files in a language with no analyzer are labeled "not analyzed", and expected findings only cover analyzed files.
 
@@ -71,4 +78,5 @@ That is 7 draft cases against the 20 to 30 target below. Fourteen candidates rem
 - 2026-12-16 — Format defined. No cases yet, because the pilot repository is not chosen.
 - 2026-12-16 — Pilot repo changed from `coda` (no PRs) to `toolsmith`. Candidate list now holds open PR #1; the earlier `coda` commit candidates were dropped.
 - 2026-12-16 — Added `CANDIDATES.md` with 21 unlabeled candidates (full SHAs, API metadata only).
+- 2026-12-16 — Labeled all 21 candidates as AI drafts in `cases/` (15 positive, 6 negative). None reviewed. PR #1's live head moved to `2537f49`; `toolsmith-pr-1` stays pinned to `e0ab9eb`.
 - 2026-12-16 — Added 7 AI-drafted cases in `cases/`, unreviewed. PR #1's live head moved to `2537f49` after the candidate list was written; `toolsmith-pr-1` stays pinned to `e0ab9eb`.

@@ -1,0 +1,71 @@
+{
+  "id": "toolsmith-b7d000aee2",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "9db1ebaf4af85348f76a1c82af9455147b027874",
+  "head_sha": "b7d000aee22833a52d68ea7ee79c478502dc440e",
+  "language": "markdown",
+  "kind": "positive",
+  "languages_touched": ["markdown"],
+  "relevant_files": [
+    "docs/specs/M8-mcp-upstreams.md",
+    "docs/specs/M9-importer-readiness.md",
+    "docs/specs/P6-coding-agent-tools.md",
+    "CONTEXT.md",
+    "docs/adr/0001-new-tool-kinds-forward-they-do-not-host.md",
+    "docs/adr/0002-coding-agents-run-outside-toolsmith.md",
+    "docs/plans/M8.md",
+    "docs/plans/M9.md",
+    "docs/plans/P6.md",
+    "MILESTONES.md"
+  ],
+  "relevant_symbols": [],
+  "relevant_tests": [],
+  "expected_findings": [
+    {
+      "location": "docs/specs/M9-importer-readiness.md:31-31",
+      "summary": "Story 17 says a self-contained function with a model parameter runs correctly in the sandbox, with no caveat. The sandbox has no packages beyond the standard library and pinned ones, so a Pydantic model function only runs if pydantic is pinned. This also sits oddly with the spec's own problem statement, which says the sandbox has none of the team's packages.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "docs/handoff/M9.md (at main), 'Differences' item 3, says Pydantic models run only when pydantic is pinned and the importer does not warn. The M9 verification report (D3) shows that without the pin the call fails with 'No module named pydantic'. The handoff later added a warning (attempt-1 fix 7). Both were read at main, not at e0ab9eb."
+    },
+    {
+      "location": "docs/specs/M9-importer-readiness.md:46-46",
+      "summary": "The readiness check is specified to flag the use of known network or database client modules. It was not built. A function importing `requests` still imported as an ordinary tool and failed in the sandbox with ModuleNotFoundError. The spec's story 14 and story 15 ('never presented as a working tool') are therefore stronger than what was delivered.",
+      "severity": "risk",
+      "confidence": "low",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "The handoff 'Differences' item 2 and the attempt-1 'Left' paragraph say the network and database client check is not implemented. The verification report's D1 and bug 1 show saved tools that cannot run. The missing-package half was fixed after attempt 1, but the network/database half was left. The spec was arguably right and the code short, so this is a spec-to-build gap, not a spec defect."
+    },
+    {
+      "location": "docs/specs/M8-mcp-upstreams.md:55-55",
+      "summary": "The spec says the server limits for tools, bytes and import size are unchanged and that an upstream that exceeds them 'imports in part with the rest reported' (also story 6, line 20). As built, only the tool count is trimmed. An import over the 12 MB definition limit or the 100 MB total limit is refused whole.",
+      "severity": "nit",
+      "confidence": "low",
+      "evidence": "verification-report:docs/handoff/M8.md",
+      "evidence_detail": "docs/handoff/M8.md (at main), 'Differences from the plan' item 1, states this divergence from the spec and the plan. The plan, at docs/plans/M8.md, also says 'imported in part'."
+    },
+    {
+      "location": "docs/specs/M8-mcp-upstreams.md:39-39",
+      "summary": "Story 25 and line 56 promise that a call to a tool the upstream removed fails with a clear message. As built, Toolsmith only fails if the upstream itself rejects the name. A lenient upstream answers the call normally.",
+      "severity": "risk",
+      "confidence": "low",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt1.md",
+      "evidence_detail": "The verifier ran this against a hostile server that answers any tool name, and the call succeeded. It also notes that nothing in Toolsmith marks a dropped tool at call time. docs/handoff/M8.md lists it as difference 4 and limit L4. The same wording appears in docs/plans/M8.md decision 6 and in MILESTONES.md M8-T3."
+    }
+  ],
+  "known_non_issues": [
+    "Cross-document consistency at the head SHA is clean. The specs' terms (Source, Execution type, Upstream, Refresh, Suggested tool, Coding agent) all exist in CONTEXT.md at b7d000a.",
+    "The ADR references are accurate. ADR 0001 (forward, do not host) and ADR 0002 (coding agents run outside Toolsmith, no write tools before approvals and audit) match the specs' statements.",
+    "The specs match docs/plans/M8.md, M9.md, P6.md and MILESTONES.md, including the roadmap order M8, M9, P1, P2, then tier 1, then tier 2, the rule that P6 starts after P1 and P2, and the two open M9 decisions with their recommended answers.",
+    "The specs contain no relative markdown links to break. They refer to the ADRs and plans only by name, and the named files exist at head.",
+    "The M8 spec's claim that the export template already pins an MCP library is plausible. app/export-template/server.js imports @modelcontextprotocol/sdk at head. The pin itself was not found.",
+    "The M8 spec has changed tools arriving as suggested tools (lines 37 and 56). The build stores them instead as a pending update on the live tool (tools.pending_definition). This is a deliberate design change after the spec, recorded in docs/handoff/M8.md, and agrees with the glossary and plan at the head SHA, so it is not a defect at head.",
+    "The M9 spec's open decisions were resolved as recommended. The handoff says runtime-bound functions are reported, not saved.",
+    "Code bugs found later by verification are not spec defects: the 127.attacker.com loopback bug B1, the draft credential guard gap B2, the Sequence[Model] coercion bug, and the field(init=False) bug."
+  ],
+  "test_gaps": [],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "BORDERLINE: the labeler could show no defect in the specs themselves. All four findings are places where a spec promised something that later handoff or verification text says was not delivered, so they are spec-versus-build gaps, not objective contradictions between docs at the same SHA. The labeler chose positive with low-to-medium confidence; a reviewer may prefer negative and move these to known_non_issues (this case was guessed negative in CANDIDATES.md). No later-fix evidence exists for any finding. Read: the full patch of the three specs at head, CONTEXT.md and both ADRs at head, docs/plans/M8.md, M9.md and P6.md at head, MILESTONES.md lines for M8, M9, P1, P2 and P6, and docs/handoff/M8.md, M9.md and the M8 and M9 attempt-1 verification reports at ref main. Not verified: handoff and verification files at ref e0ab9eb (wording may differ from main); later revisions of the specs on main; P6 against any built code (the P6 spec is the least checked); the export template's MCP SDK pin (package.json paths returned 404); the specs' numbers (22 tools, 104 skipped functions, 65 private helpers; the verifier measured 105 skipped functions with 25 files, treated as noise); docs/DECISIONS.md and docs/security-score.md for contradictions. Line ranges are file lines at head from a grep -n on the decoded content."
+}

@@ -1,0 +1,91 @@
+{
+  "id": "toolsmith-33a0484c2e",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "afbd1513aa522bec3fb54a38a1d12f02ead5e694",
+  "head_sha": "33a0484c2e8e4a2bd77a3bc3d9d15cc1132c5730",
+  "language": "ts",
+  "kind": "positive",
+  "languages_touched": ["ts", "sql", "json"],
+  "relevant_files": [
+    "app/src/server/suggestions-service.ts",
+    "app/src/server/execution/call.ts",
+    "app/src/server/services.ts",
+    "app/src/server/publish-service.ts",
+    "app/src/server/importers/python.ts",
+    "app/src/server/importers/report.ts",
+    "app/src/server/trpc.ts",
+    "app/src/app/api/v1/workspaces/[workspaceId]/settings/route.ts",
+    "app/src/server/db/schema.ts"
+  ],
+  "relevant_symbols": [
+    "updateWorkspaceSettings",
+    "askAboutFile",
+    "importWithSuggestions",
+    "mergeSuggestion",
+    "runToolRecord",
+    "copyTool",
+    "updateTool"
+  ],
+  "relevant_tests": [
+    "test_M7_T2_a_private_function_is_suggested_with_the_signatures_parameters",
+    "test_M7_T2_a_suggested_tool_is_not_in_the_ordinary_tool_list",
+    "test_M7_T2_publishing_is_refused_while_a_suggestion_waits",
+    "test_M7_T2_a_workspace_that_has_not_opted_in_gets_no_suggestions",
+    "test_M7_T2_the_model_is_asked_with_the_function_source_and_its_imports"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/server/execution/call.ts:148-154",
+      "summary": "runToolRecord only refuses removed tools. A tool still waiting as a suggestion can be run (playground / Try Chat) before the owner accepts it, so an unreviewed private function that the model described can be executed.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:76a87d209f43c57b1f926234740199105a5eff92",
+      "evidence_detail": "Commit 76a87d2 ('no running or copying a waiting suggestion') adds `if (tool.suggestion) throw AppError(409,'suggested_tool',...)` right after the removed check in runToolRecord. The labeler read the patch."
+    },
+    {
+      "location": "app/src/server/services.ts:783-798",
+      "summary": "copyTool loads the source tool and copies it without checking suggestionState, so a waiting suggestion can be copied to another server as an ordinary live tool, bypassing the accept step (and the publish block).",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:76a87d209f43c57b1f926234740199105a5eff92",
+      "evidence_detail": "76a87d2 adds a 409 suggested_tool guard after loadTool(db, caller, fromToolId) in copyTool. The M7 verification report (attempt 1) lists this refusal as source-only checked, which confirms it was a required behavior."
+    },
+    {
+      "location": "app/src/server/suggestions-service.ts:60-60",
+      "summary": "updateWorkspaceSettings only calls assertMember, so any workspace member (not just owner or admin) can switch on sending source code to a third-party model.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:76a87d209f43c57b1f926234740199105a5eff92",
+      "evidence_detail": "76a87d2 inserts a lookup of the caller's role in `member` and throws 403 'only a workspace owner or admin can change this setting' unless the role includes owner or admin. Its commit message says 'owner or admin sets the switch'."
+    },
+    {
+      "location": "app/src/server/suggestions-service.ts:162-168",
+      "summary": "askAboutFile ignores response.stop_reason. A cut-off answer (max_tokens=4000) or a refusal is parsed as if complete; truncated JSON is reported as a vague 'not in the expected shape' or silently yields partial results. Every function in the file is sent in one call with no batching and no cap on count or total source.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:76a87d209f43c57b1f926234740199105a5eff92",
+      "evidence_detail": "76a87d2 adds throws for stop_reason 'max_tokens' ('the answer was cut off') and 'refusal', and splits calls into batches of MAX_FUNCTIONS_PER_CALL=10 and MAX_SOURCE_PER_CALL=40000 (commit message: 'batches and cut-off answers')."
+    },
+    {
+      "location": "app/src/server/suggestions-service.ts:247-295",
+      "summary": "Candidates whose name already exists on the server (or repeats within the import) are still sent to the model, costing a call, and then fail at the second importTools with a name clash. The report also never says which tool a skipped function became.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:76a87d209f43c57b1f926234740199105a5eff92",
+      "evidence_detail": "76a87d2 adds namesOnServer and namesInThisImport sets and fails the candidate early with 'a tool with this name already exists on the server' ('name clashes cost no call'), plus a 'suggested as the tool X' reason in the report."
+    }
+  ],
+  "known_non_issues": [
+    "Export tools.json excluding suggestions while python/m.py still contains the unaccepted private function source: pre-existing 'files are exported whole' rule, flagged by the verifier (F3) but not a defect of this change.",
+    "anyparam(x: Any) becoming a live tool with an empty schema is old M2 behavior, not M7.",
+    "Re-import of unchanged code calls the model again after an earlier failed attempt: verifier F1 says this is arguably intended retry behavior.",
+    "A removed suggested tool reports 'already suggested' on re-import (verifier F2): minor wording; the head commit does not yet contain the dedupe logic, so it is not applicable at head."
+  ],
+  "test_gaps": [
+    "The head test file has only 5 tests (lines 150-286). No test for running or copying a suggested tool, accept or reject, the role check on the settings route, stop_reason handling, name clashes, batching, or the 50 cap; most were added in 76a87d2 (+191 test lines).",
+    "updateTool at services.ts:334 sets suggestion: null in its returned record even when the tool is still a suggestion (the later fix changed this to read suggestionState). Untested at head; reasoned from the patch, medium confidence, not listed as a finding."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "STRONG POSITIVE: all five findings rest on one later commit, 76a87d2, whose TypeScript and Python patches the labeler read in full (so the evidence type is 'later-fix', not run-confirmed). Line numbers were read at head for suggestions-service.ts, call.ts and services.ts. The M7 verification report (attempt 1, at e0ab9eb) passed 6 of 6 checks but tested the later state; its F1-F3 are minor and do not concern head defects. Not read: the settings route, trpc.ts, publish-service.ts, schema and migration, dashboard and server page UI diffs, docs/handoff/M7.md (may hold more defects), and the publish-refuses-while-pending path. Not verified: that 76a87d2's guard on tool.suggestion covers every route reaching runToolRecord (for example Try Chat). The Python analyzer change in 76a87d2 was a performance fix in a different path and is excluded."
+}

@@ -1,0 +1,82 @@
+{
+  "id": "toolsmith-5060210baf",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "cfd7bb48a3e2cc52d8f047d34d29704c700118d7",
+  "head_sha": "5060210baf0aa4cadd248a4895d92f80f2491d71",
+  "language": "py",
+  "kind": "positive",
+  "languages_touched": ["py", "md"],
+  "relevant_files": [
+    "sandbox/src/toolsmith_sandbox/isolation.py",
+    "sandbox/src/toolsmith_sandbox/runner.py",
+    "sandbox/tests/test_hardening.py",
+    "docs/DECISIONS.md",
+    "docs/verification/M4-4.md"
+  ],
+  "relevant_symbols": [
+    "isolation._DENIED_SYSCALLS",
+    "isolation.seccomp_program",
+    "isolation._seccomp_fd",
+    "isolation.BubblewrapBackend.wrap",
+    "isolation.Command.pass_fds",
+    "runner.run (Popen with pass_fds)"
+  ],
+  "relevant_tests": [
+    "test_M4_D4_the_seccomp_program_is_well_formed_for_each_architecture",
+    "test_M4_D4_on_linux_a_key_left_in_the_kernel_keyring_is_not_found_by_the_next_call",
+    "test_M4_D4_on_linux_ordinary_tools_still_run_with_the_filter"
+  ],
+  "expected_findings": [
+    {
+      "location": "sandbox/src/toolsmith_sandbox/isolation.py:185-259",
+      "summary": "The filter does not restrict socket families. A tool in the 'offline' box can open AF_VSOCK sockets (not tied to the network namespace) and reach listeners outside the box: in the worker container, in another container, and in another tenant's concurrent call. socket/socketpair are absent from the deny list and the BPF program has no argument check.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:c3f928ae04",
+      "evidence_detail": "Attempt-5 report docs/verification/M4-5.md (run against commit 5060210, run-confirmed) is finding F16, Medium: one tenant's Try Chat connected to another's concurrent vsock listener. c3f928ae04 adds a socket/socketpair family check that allows only AF_UNIX(1), AF_INET(2), AF_INET6(10) (_ALLOWED_FAMILIES). The M4-6 re-check confirms it was fixed."
+    },
+    {
+      "location": "sandbox/src/toolsmith_sandbox/isolation.py:188-211",
+      "summary": "The deny list blocks unshare/setns/mount but not clone() with CLONE_NEW* flags, clone3, or the new mount API (open_tree, move_mount, fsopen, fsconfig, fsmount, fspick, mount_setattr). A tool can clone into new user/mount/net namespaces with full capabilities in them, mount tmpfs via fsopen/fsmount, and reach nf_tables. This is attack surface, not an escape. Bubblewrap's --disable-userns is also not passed (isolation.py:295-327).",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:c3f928ae04",
+      "evidence_detail": "M4-5.md F17, Medium (run on the uid-10001 worker, no exploit attempted). c3f928ae04 adds _COMMON_DENIED with the seven new mount calls, a clone check using _CLONE_NEW_MASK, clone3 answering ENOSYS, and --disable-userns. The M4-6 re-check section F17 confirms."
+    },
+    {
+      "location": "sandbox/src/toolsmith_sandbox/isolation.py:245-258",
+      "summary": "On x86-64 the BPF program compares exact syscall numbers after only an arch check. x32-ABI calls keep AUDIT_ARCH_X86_64 and set bit 30 (0x40000000|nr), so add_key/keyctl/unshare pass as ALLOW on a kernel with x32 enabled and the keyring hole (F15) returns. No range check on the number.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:c3f928ae04",
+      "evidence_detail": "M4-5.md F18 (found by running bpfsim.py on the generated program and by reading the code; not run on a real x86-64 host, rated Low/Medium). c3f928ae04 emits _BPF_JGE_K _X32_BIT -> deny for x86_64. The same report notes the DECISIONS.md sentence that a wrong number 'would not open a hole' is wrong for a deny list, and c3f928ae04 corrects it."
+    },
+    {
+      "location": "docs/DECISIONS.md:553-555",
+      "summary": "The documentation claims a wrong x86-64 number in the deny list would only block the wrong call and 'not open a hole'. For a deny list a wrong number leaves the intended call open. The 'Not changed' text also calls nested user namespaces by clone 'contained by the box', which F17 shows is not accurate (it reopens mounting and nf_tables).",
+      "severity": "nit",
+      "confidence": "strong",
+      "evidence": "later-fix:c3f928ae04",
+      "evidence_detail": "M4-5.md F18 and F17 both say so. c3f928ae04's DECISIONS.md patch rewrites the sentence to 'a wrong number in a deny list leaves the intended call open and blocks a different one'. Lines are approximate: DECISIONS.md was not fetched at head with line numbers, only the hunk position (@@ -551) from the patch is known."
+    }
+  ],
+  "known_non_issues": [
+    "Jump arithmetic in seccomp_program (isolation.py:253-258): JEQ jt=remaining+1 lands exactly on the final RET ERRNO. Attempt 5's bpfsim over numbers 0-1023 shows exactly the listed numbers refused, and other architectures refused.",
+    "All 27 syscall numbers for aarch64 and x86_64 match the kernel headers (M4-5 nrcheck.py, run on aarch64, header-parsed on x86-64).",
+    "pass_fds plus os.close in a finally block (runner.py:242-254): attempt 5 confirmed no fd leak (worker fd count stayed 7 over 40 calls).",
+    "os.dup of a TemporaryFile handle then lseek to 0 (isolation.py:262-270): intended, so bwrap reads the program from offset 0 after the temp file is closed.",
+    "Unsupported architectures raise SandboxUnavailableError instead of running unfiltered: intended fail-closed behavior.",
+    "io_uring syscalls are 425-427 on both architectures: correct.",
+    "The root-worker refusal is a separate mechanism, already in place."
+  ],
+  "test_gaps": [
+    "Only a structural test (length and count) of the program exists. No test runs the BPF program in an interpreter over syscall numbers, so a wrong x86-64 number is undetected (c3f928ae04 adds a simulator).",
+    "No test that AF_VSOCK, unshare, clone with namespace flags, or fsopen are refused.",
+    "The x86-64 filter has never run on a real x86-64 host (admitted in M4-5 and DECISIONS). The Linux tests are skipped on macOS or when bwrap is absent.",
+    "The keyring test passes -3 and keyctl cmd 1 (JOIN_SESSION_KEYRING). It only checks EPERM and has no pre-fix baseline.",
+    "The ordinary-tools test covers subprocess and threads only. It misses multiprocessing, sockets and asyncio, which M4-5 exercised manually."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "STRONG POSITIVE. The three bug/risk findings come from M4-5.md, which attempt 5 ran against exactly commit 5060210 (read at ref e0ab9eb; not on main), and each is fixed by the next commit c3f928ae04 (patch read for isolation.py and DECISIONS.md); M4-6 re-checks F16-F18 as fixed. The head commit's own report M4-4.md found F15 (the keyring) and is not a review of this patch, so it was not used. Residuals deliberately left out: F19 and F22 (concurrent-call signalling through flock, inotify and futex), F21 (page-cache timing side channel, accepted by the owner in 1104fb1746; closest location would be isolation.py:188-211 because fadvise64 is not filtered), and F20 (memory limit, not caused by this patch). Not verified: DECISIONS.md line numbers (approximate); nothing was re-run. Not read: full M4-4.md and M4-6.md beyond finding sections, the c3f928ae04 test changes, docs/handoff/*.md, M4-1 to M4-3, the full diff of 1104fb1746."
+}

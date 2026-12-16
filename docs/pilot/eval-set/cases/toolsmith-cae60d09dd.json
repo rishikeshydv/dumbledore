@@ -1,0 +1,98 @@
+{
+  "id": "toolsmith-cae60d09dd",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "784de9b8fc5770d040dbf870ab72610a827473b3",
+  "head_sha": "cae60d09dd9bc9a65fb9c3903b5d1089ea69c2c1",
+  "language": "go+ts+py",
+  "kind": "positive",
+  "languages_touched": ["go", "ts", "py", "sql"],
+  "relevant_files": [
+    "gateway/main.go",
+    "gateway/server.go",
+    "gateway/config.go",
+    "gateway/appclient.go",
+    "app/src/server/internal-gateway.ts",
+    "app/src/server/publish-service.ts",
+    "app/src/server/execution/call.ts",
+    "app/src/app/api/internal/gateway/call/route.ts",
+    "app/src/app/api/internal/gateway/resolve/route.ts",
+    "app/src/app/api/v1/servers/[serverId]/access-keys/route.ts"
+  ],
+  "relevant_symbols": [
+    "main",
+    "Gateway.serveMCP",
+    "Gateway.buildServer",
+    "Gateway.toolHandler",
+    "bearerToken",
+    "readHeaderTimeout",
+    "maxBodyBytes",
+    "assertGateway",
+    "handleInternal",
+    "verifyAccessKey",
+    "loadBundle",
+    "hashKey",
+    "looksLikeKey",
+    "runDefinition"
+  ],
+  "relevant_tests": [
+    "TestHTTPErrors",
+    "TestLargeBodyRejected",
+    "TestCallFailures",
+    "TestAppDown",
+    "test_M5_D3_every_bad_key_gets_the_same_401_and_runs_nothing",
+    "test_M5_D3_keys_are_stored_as_hashes_and_shown_once",
+    "test_M5_D5_a_key_only_opens_its_own_server",
+    "test_M5_T3_bad_arguments_and_unknown_tools_are_reported_to_the_agent"
+  ],
+  "expected_findings": [
+    {
+      "location": "gateway/main.go:21-25",
+      "summary": "http.Server sets only ReadHeaderTimeout. There is no ReadTimeout, WriteTimeout or IdleTimeout, so any client, with or without a valid key, can hold connections open indefinitely (slow-body or idle keep-alive). On a 401 the handler does not read the body, and Go then waits to drain it. This is a socket and goroutine exhaustion risk.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:43332814be",
+      "evidence_detail": "docs/verification/M5-1.md F1 (Medium) reproduced twice on the real binary: the connection stayed open 180 s after a partial body, and 2000 held connections were tried. Commit 43332814be adds ReadTimeout, WriteTimeout and IdleTimeout to this struct, with constants in config.go, and TestConnectionsHaveTimeouts."
+    },
+    {
+      "location": "gateway/server.go:59-66",
+      "summary": "The stateless MCP handler accepts JSON-RPC batches and runs every item concurrently. One authenticated 1 MB POST can fan out into thousands of parallel upstream tool calls. Nothing limits batch size, calls per key or concurrency. Batching was removed from MCP in 2025-06-18, so the request should be refused.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:43332814be",
+      "evidence_detail": "M5-1.md F2: a 909 KB batch of 10000 tools/call produced 4785 parallel upstream requests and the rest failed with EADDRNOTAVAIL; another workspace's call stalled 8 s. The fix reads the body and returns 400 batch_not_supported when the first non-space byte is '[', with TestBatchesAreRefused. Per-key rate limits remain a known gap that was not fixed."
+    },
+    {
+      "location": "gateway/server.go:60-64",
+      "summary": "StreamableHTTPOptions leaves the SDK's DNS-rebinding Host check enabled (DisableLocalhostProtection is false). Behind a same-host reverse proxy that forwards a public Host to a loopback listener, every authenticated request gets 403 'invalid Host header'. This is a deployment bug, not a security hole: the key check runs first, so the app still resolves.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:43332814be",
+      "evidence_detail": "M5-1.md F3 reproduced with raw sockets, with the SDK's streamable.go lines 363-371 read. The fix sets DisableLocalhostProtection: true, with a comment that a key is always required, and adds TestAPublicHostHeaderBehindAProxyIsAccepted."
+    },
+    {
+      "location": "app/src/server/internal-gateway.ts:29-33",
+      "summary": "With no GATEWAY_TOKEN set, the internal routes answer 404 with the app's JSON error body (code not_found). A truly missing route returns Next's HTML 404, so the routes are distinguishable and their existence leaks. Nothing runs and no data leaks.",
+      "severity": "nit",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M5-1.md",
+      "evidence_detail": "F4 (Nit). The report does not say it was fixed, and the labeler did not check later commits for it."
+    }
+  ],
+  "known_non_issues": [
+    "assertGateway compares sha256 digests with timingSafeEqual (internal-gateway.ts:34), so the comparison is constant-time and handles unequal lengths. It is correct.",
+    "verifyAccessKey returns the same 401 for malformed, unknown, revoked, wrong-server and unpublished keys (internal-gateway.ts:19-21, 75, 91). This is deliberate, so a caller learns nothing about why. Keys are stored only as hashes (hashKey).",
+    "lastUsedAt is updated at most once a minute and the error is swallowed with .catch (lines 93-105). This is deliberate to avoid a write per call.",
+    "The bundle cache (loadBundle) is unbounded in time but capped at 16 entries and 2 MB each. It is safe because a published version is immutable.",
+    "server.go isObjectSchema skips tools whose schema is not an object. It logs the skip, which is intended because the SDK would panic otherwise.",
+    "Tool-call failures return an opaque 'could not be completed' message and log the detail server-side (server.go:103-104). This is intentional and avoids a leak."
+  ],
+  "test_gaps": [
+    "M5-1.md F5: test_M5_T3_bad_arguments_and_unknown_tools_are_reported_to_the_agent calls add with {a:'x'}. Python would reject that even without the missing-await fix, so the test does not pin the fix. A value the schema rejects but Python accepts, such as a:1.5, is needed. Commit 43332814be says the test was strengthened; the labeler did not read that diff.",
+    "gateway_test.go at head has no test for slow, idle or partial-body connections (timeouts), batch refusal, or a non-loopback Host. These were added only in the fix commit.",
+    "No test covers concurrency or rate limits per key. The report says that is a known P1 gap.",
+    "Not checked: whether tests cover access-key revocation, or whether keys keep working after the creating user leaves the workspace (the report lists the latter as not checked)."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "STRONG POSITIVE for the Go gateway, but only partly examined. Findings 1-3 come from M5-1.md plus fix commit 43332814be (patch read for gateway/* only). M5-1.md was verified against commit c383a9e on the m6-export branch, not head cae60d0; the labeler checked that the head code lines match the report. Cross-language: a reviewer needs Go (8 files, all under gateway/), TypeScript (15 files) and Python (6 files under sandbox/). The labeler hit a 5-finding cap and did NOT read appclient.go, config.go, publish-service.ts, call.ts, python.ts, the route files, deps.py or isolation.py at head, so security issues in access-key generation, the publish bundle or sandbox dependency handling are unexamined. Minor report observations not turned into findings: no unpublish; a theoretical race between publish and PUT requirements that could pin versions not matching depsId; duplicated validation error text; tools/list returns cacheScope 'public' on a key-protected server. Finding 4 was not checked against later commits. The attempt-2 and attempt-3 reports at e0ab9eb are for M8 and M9 and were not read."
+}

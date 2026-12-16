@@ -1,0 +1,103 @@
+{
+  "id": "toolsmith-40b5bfddb7",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "fd6ee4f284347b020f9f93d921673f621dc00d7f",
+  "head_sha": "40b5bfddb71cb7768c1558803373cd123f10e65f",
+  "language": "ts+py",
+  "kind": "positive",
+  "languages_touched": ["ts", "py", "md"],
+  "relevant_files": [
+    "app/src/shared/security-score.ts",
+    "app/src/server/draft-service.ts",
+    "app/src/server/mcp-service.ts",
+    "app/src/server/importers/python.ts",
+    "app/src/server/services.ts",
+    "app/src/server/export/template-source.ts",
+    "importer-python/src/toolsmith_importer/classes.py",
+    "importer-python/src/toolsmith_importer/analyzer.py",
+    "importer-python/src/toolsmith_importer/api.py",
+    "importer-python/src/toolsmith_importer/isolated.py",
+    "sandbox/src/toolsmith_sandbox/harness.py"
+  ],
+  "relevant_symbols": [
+    "requestHoldsCredential",
+    "containsCredential",
+    "REQUEST_CREDENTIALS",
+    "PLACEHOLDER",
+    "isLoopback",
+    "buildDefinition",
+    "refreshUpstream",
+    "_module_known",
+    "third_party_imports",
+    "_runtime_reasons",
+    "MAX_ANSWER_BYTES"
+  ],
+  "relevant_tests": [
+    "app/tests/m8-draft.test.ts",
+    "app/tests/m8-mcp.test.ts",
+    "app/tests/m8-score.test.ts",
+    "app/tests/m9-import.test.ts",
+    "importer-python/tests/test_m9_attempt1.py",
+    "importer-python/tests/test_class_imports.py",
+    "importer-python/tests/test_readiness.py",
+    "sandbox/tests/test_classes_runtime.py"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/shared/security-score.ts:175-182",
+      "summary": "The pasted-text credential guard (REQUEST_CREDENTIALS) misses ordinary forms: JSON bodies with a closing quote after the name (\"password\": \"...\"), Cookie headers, env-style FOO_TOKEN=/export GITHUB_TOKEN=, .netrc entries, lower-case 'authorization: bearer', Private-Token/Api-Token headers. Such text goes to the model. The password/token rule needs the name directly before ':' or '='; the header-name list is fixed.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:78a08fa4",
+      "evidence_detail": "docs/verification/M8-verification-attempt2.md measured 47 of 73 credential texts still passing (bug B2, run over the real API). Later commit 78a08fa4 ('broader and placeholder-aware credential guard') and e0ab9eb7 (YAML and single-quoted forms) extend the guard. Attempt 3 still measured 76% caught; bare YAML 'api_key:'/'token:', single-quoted JSON, lone 'export TOKEN=' and percent-encoded names were still missed. The fix commits' patches were not read, only their messages plus the reports."
+    },
+    {
+      "location": "app/src/shared/security-score.ts:184-185",
+      "summary": "PLACEHOLDER only skips values starting with your/my/xxx/***/example/changeme/redacted or equal to token/key. Ordinary doc text such as 'curl -u user:pass', 'https://user:password@host', 'password: string, ...', '?token=REPLACE_ME', 'GET /items?key=created_at_desc' is refused with 400 credential_in_text.",
+      "severity": "nit",
+      "confidence": "strong",
+      "evidence": "later-fix:78a08fa4",
+      "evidence_detail": "M8-verification-attempt2.md (B7): 17 of 82 ordinary doc texts blocked, run over the API. 78a08fa4 made the guard placeholder-aware; e0ab9eb7 added symbol placeholders ('<password>', '$X', '{x}') that attempt 3 found newly blocked by the JSON rule added after this head. Findings 1 and 2 are two sides of one regex list and could be merged."
+    },
+    {
+      "location": "app/src/server/draft-service.ts:94-95",
+      "summary": "The model's answer is scanned with containsCredential(JSON.stringify(raw)). Stringifying escapes inner quotes to \\\", so quote-dependent credential patterns cannot match inside description or assumptions fields. A draft whose description holds curl -d '{\"password\":\"hunter2hunter2\"}' is saved as a suggested tool. Per attempt 2, the scan also uses the older containsCredential, not requestHoldsCredential.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:e0ab9eb7",
+      "evidence_detail": "docs/verification/M8-verification-attempt3.md (B9): 75 of 228 credential-bearing answers still saved (run). Commit e0ab9eb7 message: 'credential guard: model answer read per string'. Mitigation: drafted tools stay suggestions and the pasted text is screened first, so severity is risk."
+    },
+    {
+      "location": "app/src/server/mcp-service.ts:415-420",
+      "summary": "refreshUpstream stores a proposal (pendingDefinition) carrying the tool's name and authRef as of refresh time, and accept applies it as is. If the person later renames the tool, changes its credential, or reverts, accepting silently restores the old name and vault secret, or fails with name_taken when another tool took the old name. Pending proposals are also not cleared by revertTool.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:78a08fa4",
+      "evidence_detail": "M8-verification-attempt2.md (B8): after revert then accept the tool became my_echo/other-token again (run). 78a08fa4 ('accepting a proposal keeps the current name and credential') fixes it; attempt 3 scenarios S1-S6 pass. Revert still does not clear a waiting proposal, but accept is now harmless."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:260-261",
+      "summary": "_module_known matches an absolute import by path suffix ('/'+p+'/').find('/'+wanted+'/'), so src/pkg/b.py counts as satisfying 'from pkg.b import g'. The importer saves the function as runnable, but the sandbox puts only the upload's top folder on sys.path, so it fails with ModuleNotFoundError: No module named 'pkg'. This is the common src layout. Related: folder or file names equal to a library name (tools/yaml/x.py) hide 'import yaml' from the check.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:78a08fa4",
+      "evidence_detail": "M9-verification-attempt2.md (bugs 1 and 2, run in the importer and the macOS sandbox). 78a08fa4 ('src layout, library-named folders...') fixes both; attempt 3 confirms importer and sandbox agree on 21 layouts, apart from one 'from ..b import' case. Line numbers are for _module_known at the head."
+    }
+  ],
+  "known_non_issues": [
+    "isLoopback (security-score.ts:304-312): the commit's regex ^127(\\.\\d{1,3}){3}$ is anchored; 127.attacker.com now scores 50 F as intended (attempt 2 re-run). [::ffff:127.0.0.1] and 'localhost.' fail safe (score low), trivial.",
+    "Object-named upstream tools (constructor, toString) now import and run; verified fixed in attempt 2 (B3).",
+    "The importer refusing functions with 'ctx: ToolContext' (no default) as runtime-bound, 22 of 22 campaign tools, is intended per spec and re-verified.",
+    "MAX_ANSWER_BYTES overshoots by at most one definition (checked before each build) but never truncates JSON; documented, not a defect.",
+    "An empty IMPORTER_AVAILABLE_PACKAGES refusing every third-party import is a design issue (attempt 2 point 8, fixed by server pins in 78a08fa), not a defect of the individual code lines above."
+  ],
+  "test_gaps": [
+    "Tests were not diff-read. Reports name app/tests/m8-draft.test.ts as covering the guard, and attempt 2 found 47/73 misses and 17/82 false blocks, so its corpus was narrow.",
+    "The model-answer scan has no test for credentials inside quoted JSON in description fields (B9 was reproduced only with a stand-in model script).",
+    "No test in importer-python/tests/test_class_imports.py or test_readiness.py was shown for the src-layout absolute import. Attempt 2 had to add repros in /tmp.",
+    "The refresh proposal path has no test for rename or revert between proposal and accept (B8 was found by running scenarios)."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "STRONG POSITIVE, but 'strong' here means report-confirmed plus fix-commit-named. The attempt-2 report describes this head state; the attempt-3 report was written at 78a08fa. The patches of 78a08fa and e0ab9eb7 (both PR #1 commits, not on main) were not read, only their commit messages and the attempt-3 reports. The head versions of security-score.ts, draft-service.ts, mcp-service.ts and classes.py were read for the cited ranges. Not read: the 8 test files, the 3 handoffs, the attempt-1 reports, harness.py, isolated.py (test_gaps are inferred from the reports and need review). Left out for lack of room: mcp-service.ts:299 (refresh uses the first stored tool's credential, attempt-2 L7, unfixed); python.ts and services.ts truncating requirements (lines over 300 characters, past line 100); the 'can run' wording overstating a static check; and the missing pin passing from app to importer (attempt-2 design finding 8, fixed in 78a08fa), which is design, not a line-level defect."
+}

@@ -1,0 +1,113 @@
+{
+  "id": "toolsmith-411cb8675f",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "c6b2c002eb27f5d550f67ffe897e11236b5ca63b",
+  "head_sha": "411cb8675fb6124d15629a3b6f78fc5174307d38",
+  "language": "py+ts",
+  "kind": "positive",
+  "languages_touched": ["py", "ts", "md"],
+  "relevant_files": [
+    "importer-python/src/toolsmith_importer/classes.py",
+    "importer-python/src/toolsmith_importer/analyzer.py",
+    "sandbox/src/toolsmith_sandbox/harness.py",
+    "app/src/server/importers/python.ts",
+    "importer-python/tests/test_class_review.py",
+    "sandbox/tests/test_classes_runtime.py",
+    "app/tests/m9-import.test.ts",
+    "docs/handoff/M9.md"
+  ],
+  "relevant_symbols": [
+    "_Import.guarded",
+    "ClassTable._collect_imports",
+    "ClassTable.missing_local_imports",
+    "ClassTable._relative_base",
+    "ClassTable._find_base",
+    "ClassTable._fields",
+    "ClassTable._total",
+    "_injected_types_for",
+    "harness._hints",
+    "harness._coerce",
+    "harness._coerce_class",
+    "analyzePythonNow",
+    "MAX_RUNTIME_BOUND"
+  ],
+  "relevant_tests": [
+    "test_M9_review_a_child_field_overrides_the_parent_field",
+    "test_M9_review_typeddict_totality_belongs_to_the_class_that_defines_it",
+    "test_M9_review_a_guarded_import_does_not_make_the_file_runtime_bound",
+    "test_M9_review_a_base_class_named_through_a_module_is_followed",
+    "test_M9_review_a_name_imported_from_a_package_init_is_present",
+    "test_M9_review_any_and_object_parameters_still_work",
+    "test_M9_review_a_scalar_becomes_the_enum_member_in_a_union",
+    "test_M9_review_one_unresolvable_hint_does_not_switch_coercion_off",
+    "test_M9_review_the_runtime_bound_list_in_the_report_is_bounded"
+  ],
+  "expected_findings": [
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:205-205",
+      "summary": "Imports under if/try are now skipped completely in missing_local_imports (the 'guarded' flag, set at 120-134). A function behind try/except/if that imports a library or local module that is absent is saved as an ordinary tool and shown as having no missing imports. In the sandbox it fails at run time, e.g. 'NoneType' object has no attribute 'get'. Guarded imports were silenced instead of being reported as a risk.",
+      "severity": "risk",
+      "confidence": "strong",
+      "evidence": "later-fix:78a08fa4",
+      "evidence_detail": "Attempt-2 report (at e0ab9eb) bug 3, run with the sandbox failure confirmed for try/except and in-body imports. Commit 78a08fa4 replaces the bool with a guard string and adds guarded_libraries(), so guarded imports are reported as 'may fail at run time' warnings (patch read). The report line was also reworded to 'not a guarantee'."
+    },
+    {
+      "location": "sandbox/src/toolsmith_sandbox/harness.py:159-159",
+      "summary": "_coerce only builds elements for list/set/frozenset origins. A parameter typed Sequence[Item], Mapping[str, Item] or Iterable[Item] of dataclasses or models gets raw dicts although the importer's schema says an array of Item. The function fails with \"AttributeError: 'dict' object has no attribute 'name'\". The commit edited this function (Any, enum sort) and left this gap.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "Attempt-1 bug 2, run. The attempt-2 report re-ran it as fixed for nested Sequence, Mapping, Optional, Iterable, abc.Sequence and abc.Set. The fix is in 40b5bfdd, which touches harness.py; that patch was not read in full. Same defect as the fourth finding of case toolsmith-c865df4530."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:425-449",
+      "summary": "_fields, rewritten in this commit, keeps every annotated field of a dataclass, including field(init=False). The schema offers an input that the constructor rejects with \"TypeError: D.__init__() got an unexpected keyword argument 'b'\". Nothing in classes.py at head reads 'init'.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:40b5bfdd",
+      "evidence_detail": "Attempt-1 bug 3, run. The 40b5bfdd patch adds an 'init: bool = True' field with the comment 'False for field(init=False)' (only a grep of that diff was seen). Attempt 2 confirmed it fixed. At head, a grep of the file finds no 'init' handling. Same defect as finding 3 of case toolsmith-7bf8448f50."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:218-221",
+      "summary": "For 'from . import name' not found as a file, the new code treats the name as present whenever the package folder is known (a package __init__ exists). A missing sibling module in a package with an __init__ is never reported, because the name cannot be checked. The function is saved as runnable and fails on import.",
+      "severity": "risk",
+      "confidence": "low",
+      "evidence": "code-reasoning",
+      "evidence_detail": "Read from the lines: present = base is not None and base in self._module_paths, with no check that __init__ defines the name. The code comment admits it 'cannot be checked here'. The test only covers the case where the name exists. Not run. Attempt 3 saw no failure here, but did not test this case."
+    },
+    {
+      "location": "app/src/server/importers/python.ts:220-233",
+      "summary": "Only the runtime_bound list is capped (500 entries, 2 MB). The importer's answer as a whole is not bounded: 3000 functions over a 500-field model gave a 65 MB answer from a 125 KB file. The new test covers only the runtime-bound cap.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "Attempt-1 bug 5, run. Attempt 2 shows the later fix: analyzer.MAX_ANSWER_BYTES is 8 MB, and the same input gave 323 definitions plus 2677 skipped. That patch was not read. This commit's cap helps only the runtime-bound portion."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/analyzer.py:384-391",
+      "summary": "ToolContext is recognised only by its plain annotation name. 'from penguiflow.planner import ToolContext as TC' gives 'unsupported type (TC)' with no runtime verdict and no route. This is the case 'injected context' handling is meant to cover.",
+      "severity": "nit",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "Attempt-1 bug 6, run. Attempt 2 re-ran it as fixed (as TC, pp.ToolContext, penguiflow.planner.ToolContext). The fixing commit was not located. Name-based matching is by design per the handoff."
+    }
+  ],
+  "known_non_issues": [
+    "harness._hints uses eval(hint, scope) on string annotations (harness.py about line 120, marked noqa S307). It looks dangerous, but the tool's own code is already imported and run in the same sandbox process, so it adds no privilege.",
+    "In _coerce_class, 'except TypeError: return value' around isinstance(value, hint) (harness.py about lines 178-182) is intended for subscripted generics. The Any/object short-circuit at line 139 is the correct fix for the regression.",
+    "Union order still lets the first plain member win for a scalar that is not an enum member ('5' stays a string for int | str). The handoff lists this as 'Not changed' on purpose.",
+    "_total/_fields: totality is now per defining class and a redeclared child field replaces the parent's. Both are correct, tested, and match attempt-2/3 expectations.",
+    "The warning text says reasons are 'in the skipped list'. That holds, because runtime-bound functions are also appended to skipped (analyzer.py about line 696). The skipped list has its own cap.",
+    "In the runtime-bound cap loop, the byte counter increments before the break. That is harmless."
+  ],
+  "test_gaps": [
+    "test_M9_review_a_name_imported_from_a_package_init_is_present covers only the positive case. No test shows 'from . import nothere' is still reported when __init__ exists.",
+    "The guarded-import test pins the behavior that guarded imports are ignored (result.runtime_bound == []). It does not check that anything warns the user. This is the behavior later changed in 78a08fa4.",
+    "No test for Sequence/Mapping/Iterable of models, or field(init=False). Both were found only by the verifiers.",
+    "The runtime-bound cap test checks the byte limit loosely (3 MB bound against a 2 MB cap) and not the exact entry count. It does not test the total answer size.",
+    "No test for enum-first ordering when the value is not an enum member (str | Color with 'hello'), or for an Enum as the last member with a dict value."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Findings 1-3 and 5 rely on later commits or verifier reports; only the 78a08fa4 patch (guarded imports) was read, and the 40b5bfdd patch was not read in full. Finding 4 rests on code reasoning alone and was not run; its guess that a package folder is recorded in _module_paths when __init__.py exists comes from the importer's behavior as the report describes it. Note: this commit is itself a fix commit whose own fixes are listed in the commit but not as findings, and findings 2 and 3 are the same defects as in cases toolsmith-c865df4530 and toolsmith-7bf8448f50, so these cases overlap and should not be double-counted in totals. Not read: any other commit on main after e0ab9eb, the M9 handoff beyond the section added in this commit, the M9 spec docs. Line range for finding 3 covers _fields only; init is also not handled in the _object caller, which was not read in full. The TypeScript and markdown parts of the commit look correct, with no defect found in the docs change."
+}

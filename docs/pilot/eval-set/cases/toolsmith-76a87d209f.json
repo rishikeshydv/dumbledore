@@ -1,0 +1,88 @@
+{
+  "id": "toolsmith-76a87d209f",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "9be3218af6a84c545f948c39d0eeb6e09fb68b45",
+  "head_sha": "76a87d209f43c57b1f926234740199105a5eff92",
+  "language": "ts+py",
+  "kind": "positive",
+  "languages_touched": ["ts", "py", "md"],
+  "relevant_files": [
+    "app/src/server/suggestions-service.ts",
+    "app/src/server/services.ts",
+    "app/src/server/execution/call.ts",
+    "app/tests/m7-suggestions.test.ts",
+    "importer-python/src/toolsmith_importer/analyzer.py",
+    "docs/handoff/M7.md",
+    "docs/DECISIONS.md"
+  ],
+  "relevant_symbols": [
+    "earlierDecisions",
+    "importWithSuggestions",
+    "rejectSuggestion",
+    "updateWorkspaceSettings",
+    "copyTool",
+    "updateTool",
+    "runToolRecord",
+    "askAboutFile",
+    "_make_candidate",
+    "analyze"
+  ],
+  "relevant_tests": [
+    "test_M7_review_a_waiting_suggestion_cannot_be_copied_to_another_server",
+    "test_M7_review_a_waiting_suggestion_cannot_be_run_until_accepted",
+    "test_M7_review_saving_a_waiting_suggestion_keeps_it_a_suggestion",
+    "test_M7_review_only_an_owner_or_admin_can_change_the_setting",
+    "test_M7_review_a_big_file_is_asked_about_in_batches",
+    "test_M7_review_a_cut_off_answer_is_reported_as_cut_off",
+    "test_M7_review_a_name_already_on_the_server_costs_no_model_call",
+    "test_M7_review_the_report_says_which_skipped_function_became_a_suggestion"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/server/suggestions-service.ts:507-525",
+      "summary": "A suggested tool that was later removed keeps its suggestionKey row. earlierDecisions maps every key found on any tool of the server (removed or not) to 'already suggested'. A re-import of the same source makes no model call, creates no suggestion, and reports 'already suggested' although no such tool exists. The function stays unsuggestable until its source changes. The doc comment at 502-506 says this is intended for 'removed', but the reason text is misleading. This commit added the 'suggested as the tool X' report wording and the name-clash check but left this path untouched.",
+      "severity": "nit",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M7-verification-attempt1.md",
+      "evidence_detail": "Finding F2: the verifier ran import, removeTool, then re-import. Result: 0 model calls and 'already suggested' with no such tool. The labeler checked that no later commit touching suggestions-service.ts (810901c04f, d21d77e412, fd6ee4f284) changes earlierDecisions, so it was never fixed. The report calls it minor and possibly by design, which is why this is a nit."
+    },
+    {
+      "location": "app/src/server/suggestions-service.ts:627-655",
+      "summary": "Rejecting a suggestion deletes the tool but not the Python files the import stored. If every suggestion of an import is rejected and the import created no tools, those files stay on the server with no tool using them. They still count toward the server's file and size limits. The code review recorded this as 'known and left'.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/handoff/M7.md",
+      "evidence_detail": "docs/handoff/M7.md, the 'Code review ... what was done with it' section added by this commit: 'Known and left: rejecting every suggestion of an import that created no tools leaves its Python files on the server'. This is self-reported by the builder, not independently verified. The handoff says a later import may replace an unused file."
+    },
+    {
+      "location": "app/src/server/suggestions-service.ts:489-498",
+      "summary": "The report's skipped list is rebuilt by mapping report.skipped. The handoff admits that a report longer than the existing 30,000-item cap can lose suggestion-failure notes for items past the cap, so a suggestion can fail or succeed with no trace in the response. The cap itself is outside this diff.",
+      "severity": "risk",
+      "confidence": "low",
+      "evidence": "verification-report:docs/handoff/M7.md",
+      "evidence_detail": "Handoff 'Known and left': 'a report longer than the existing 30,000-item cap can lose failure notes for items past the cap'. The cap's code was not read, and the suggestion limit is only 50 per import, so the practical impact is small."
+    }
+  ],
+  "known_non_issues": [
+    "call.ts:155-161: the suggested_tool guard in runToolRecord is correct. Playground, Try Chat (chat/service.ts runToolRecord) and callTool all go through it. Published/MCP runs are blocked separately because publish refuses with suggestions_pending.",
+    "services.ts:802-808: copyTool refuses any non-null suggestionState. This is correct and tested.",
+    "services.ts:334-337: updateTool now keeps the suggestion marker. This is correct: saving an edit to a waiting suggestion does not accept it.",
+    "suggestions-service.ts:85-86: the role split on ',' is intentional, because better-auth stores multiple roles comma-separated. assertMember before the role query is redundant but harmless.",
+    "Any member can still read the setting and accept or reject suggestions. This is documented in handoff item 3 as intended.",
+    "suggestions-service.ts:393-409: batches only merge adjacent candidates of the same file. Interleaved files give more calls but are correct. A single oversize candidate gets its own batch, and the importer caps candidate source size.",
+    "analyzer.py: _make_candidate keeps an unused 'tree' parameter with a docstring saying so. This is deliberate and harmless. Computing imports once per file via imports_of is correct.",
+    "Accept all skipping private suggestions is an owner decision recorded in DECISIONS.md.",
+    "The 'F1' re-import-after-failure retry in the verification report is arguably intended behavior, not a defect."
+  ],
+  "test_gaps": [
+    "No test for the stop_reason 'refusal' branch (suggestions-service.ts:205-207). Only 'max_tokens' is tested.",
+    "No test of the 40,000-character batch limit (MAX_SOURCE_PER_CALL). The batch test only exercises the 10-function limit with tiny functions.",
+    "No test for a name repeated within one import (namesInThisImport). Only a clash with an existing tool on the server is tested.",
+    "The role test covers only 'member' (403) and the workspace creator. There is no test for role 'admin' or comma-separated roles, and none for a user with no member row.",
+    "The run test calls callTool directly. It does not cover the Try Chat path or the HTTP route. The copy test covers copyTool only.",
+    "No test for removing and re-importing a suggested tool (F2 behavior). No test for rejecting every suggestion and checking that the files are left behind."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "WEAK POSITIVE, no finding is strong. This is itself a fix commit, and its own fixes look correct and are not listed; the M7 verification report (attempt 1) passes M7, so there are no F-findings against this commit's changes beyond F2. The later commits 810901c04f, d21d77e412 and fd6ee4f284 (M8 work: refresh, drafting, accept-all failures, upstreamHash) were read and none fixes anything here. 40b5bfddb7 adds an Object.hasOwn guard for suggestion marks in services.ts (a tool named 'constructor' or 'toString' read prototype members from the plain suggestions object); it is a real later-fixed bug in this area but could not be tied to this commit's lines, so it is not listed. The only M7 verification report is attempt 1 (same on main and at e0ab9eb). F3 in that report (the export ships whole files, including unaccepted private function source) predates this commit and lives in export code outside this diff. Not read: docs/plans/M7.md, build-export.ts, mcp-service.ts, publish-service.ts, analyzer.py beyond the patch, the DB schema. Not checked: whether other code paths (MCP or gateway runs by tool id) bypass the suggested_tool guard (publish refusal is assumed to cover them), or how importTools treats names that clash with removed tools. Line numbers are from the head_sha version. Nothing was run."
+}
