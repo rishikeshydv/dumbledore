@@ -1,0 +1,24 @@
+{
+  "id": "toolsmith-4bedb4d032",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "40b5bfddb71cb7768c1558803373cd123f10e65f",
+  "head_sha": "4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392",
+  "language": "md",
+  "kind": "negative",
+  "languages_touched": ["md"],
+  "relevant_files": ["README.md", "docs/security-score.md", "docs/assets/mascot.png"],
+  "relevant_symbols": [],
+  "relevant_tests": [],
+  "expected_findings": [],
+  "known_non_issues": [
+    "README.md:1-3 uses src=\"docs/assets/mascot.png\", which is correct relative to the repo root, and the file exists at head_sha.",
+    "docs/security-score.md:1-3 uses src=\"assets/mascot.png\", which is correct relative to docs/ (it resolves to docs/assets/mascot.png), and the file exists at head_sha.",
+    "The mascot.png is 668,459 bytes (about 653 KB). That is a bit large for a README image but not a defect.",
+    "The added HTML is only a centered <p><img></p> block with alt text. It makes no claim about the security score or any code behavior.",
+    "Raw HTML img tags in markdown are fine on GitHub, and they are the way to get a fixed width."
+  ],
+  "test_gaps": [],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Not verified by the labeler: the image content itself, rendering on GitHub, and whether a later commit moved the image."
+}

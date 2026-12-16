@@ -1,0 +1,26 @@
+{
+  "id": "toolsmith-d4dc0ee0f6",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "398b0908cd3335e4a745d23ea840201bd8e4346c",
+  "head_sha": "d4dc0ee0f6c081371cb829f91d996b6a31f4ddb8",
+  "language": "other",
+  "kind": "negative",
+  "languages_touched": [],
+  "relevant_files": [".gitignore", ".env.example"],
+  "relevant_symbols": [],
+  "relevant_tests": [],
+  "expected_findings": [],
+  "known_non_issues": [
+    "ANTHROPIC_API_KEY= in .env.example has an empty value, so it is a placeholder and not a secret.",
+    "Pattern .env.* would also match .env.example, but the following !.env.example re-includes it (negation after the broad pattern is the correct order).",
+    "Root patterns .env and .env.* already match .env files in any subdirectory under gitignore semantics; the app/.env, app/.env.* and !app/.env.example lines are redundant but harmless.",
+    "!app/.env.example re-includes a file that does not exist; harmless.",
+    "No .env file is tracked at head_sha (the tree contains only .env.example)."
+  ],
+  "test_gaps": [
+    "No automated secret scan guards against committing a real .env or key (ci.yml was not inspected)."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Not verified: git check-ignore was not run, ci.yml was not read, full history was not scanned for earlier committed keys. Unresolved: later commit 6232db2492 reportedly deletes a tracked .env containing only a local file path, yet the labeler found no .env in the tree at head_sha, so a .env was committed some time between this head and that commit. Not used as a finding because it is outside this diff. DATABASE_URL and PGLITE_DIR are read by the code but absent from .env.example, a possible documentation gap, not a defect in this diff."
+}

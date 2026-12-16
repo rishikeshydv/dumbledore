@@ -1,0 +1,45 @@
+{
+  "id": "toolsmith-0402024ac8",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "d924bc6052de3761598b74c1a1e5accacce0f8c2",
+  "head_sha": "0402024ac8b600791365ecb797c2533f8c0306e7",
+  "language": "ts",
+  "kind": "negative",
+  "languages_touched": ["ts"],
+  "relevant_files": [
+    "app/src/server/suggestions-service.ts",
+    "app/src/shared/security-score.ts",
+    "app/tests/m7-suggestions.test.ts"
+  ],
+  "relevant_symbols": [
+    "importWithSuggestions",
+    "fileOf",
+    "containsCredential",
+    "SECRET_PATTERNS",
+    "MAX_SUGGESTIONS_PER_IMPORT",
+    "askAboutFile",
+    "promptFor"
+  ],
+  "relevant_tests": [
+    "app/tests/m7-suggestions.test.ts :: M7-T7 consent and privacy :: test_M7_T7_a_file_with_a_credential_is_never_sent",
+    "app/tests/m7-suggestions.test.ts :: M7-T7 consent and privacy :: test_M7_T7_other_files_are_still_sent_when_one_holds_a_credential",
+    "app/tests/m7-suggestions.test.ts :: M7-T7 consent and privacy :: test_M7_T7_with_the_switch_off_no_source_leaves_the_app"
+  ],
+  "expected_findings": [],
+  "known_non_issues": [
+    "containsCredential uses SECRET_PATTERNS.some(p => p.test(text)); none of the patterns has the /g or /y flag, so RegExp.test keeps no lastIndex state and repeated calls are safe (security-score.ts:152-168).",
+    "Candidates beyond MAX_SUGGESTIONS_PER_IMPORT are marked 'over the suggestion limit' and only the first 50 are checked for credentials, so the limit loop and the held-back loop do not overlap or double-report (suggestions-service.ts:291-305).",
+    "Holding back a whole file when a credential is in a different function of the same file is intended: the first test asserts it, and the M7 handoff says 'never sent, whole'.",
+    "Extracting fileOf() from the inline slice at the byFile grouping is behavior-preserving; the expression is identical (suggestions-service.ts:124-126, 313).",
+    "The failure reason set here has no 'suggestion failed:' prefix while the test expects it; the prefix is added downstream when the report is built, and the verification run confirmed the final text."
+  ],
+  "test_gaps": [
+    "No test where analysis.files is undefined or lacks the candidate's file path. Then the held-back set is empty and the candidate is sent (fails open). It is unknown whether the importer can produce such an analysis.",
+    "No test of the 50-function cap interacting with credential files, for example a held-back file's candidates beyond the cap.",
+    "Only two credential shapes are tested (password = \"...\" and TOKEN = \"...\"). The other SECRET_PATTERNS (AKIA, ghp_, sk-ant-, PEM, JWT, Bearer) are not covered by this commit's tests; the M7 verification run exercised sk-ant-, password, ghp_ and AKIA by hand.",
+    "The switch-off test checks only that no request is made, not that the report's skipped reasons are unchanged."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "WEAK NEGATIVE: means 'no known defect', not 'proven clean'. Evidence searched: docs/verification/M7-verification-attempt1.md (findings F1-F3 do not concern this code; the D5 check planted four secrets and all were held back) and docs/handoff/M7.md. Later commits to the same files were read only for 76a87d209f; a5c754fce4, e3128c0f9d, 810901c04f, d21d77e412, fd6ee4f284 and 46c63537b0 were judged from commit messages. Not verified: promptFor/askAboutFile bodies at head, whether the importer always fills analysis.files, the test helpers, or a test run. Line numbers are read from head_sha except the new test block (about line 779), which was not read."
+}

@@ -1,0 +1,32 @@
+{
+  "id": "toolsmith-9be3218af6",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "e3128c0f9d842da090c89a39285c05b2b6fff783",
+  "head_sha": "9be3218af6a84c545f948c39d0eeb6e09fb68b45",
+  "language": "ts",
+  "kind": "negative",
+  "languages_touched": ["ts", "json"],
+  "relevant_files": [
+    "app/tests/m7-real-model.test.ts",
+    "app/tests/fixtures/importer-candidates.json"
+  ],
+  "relevant_symbols": [
+    "run(\"M7 real model (Haiku)\")",
+    "candidate",
+    "importWithSuggestions",
+    "listTools"
+  ],
+  "relevant_tests": ["app/tests/m7-real-model.test.ts"],
+  "expected_findings": [],
+  "known_non_issues": [
+    "Reflowing the analysis.skipped array into multi-line objects (m7-real-model.test.ts, about lines 79-92): same three item/reason pairs, strings unchanged.",
+    "Expanding the three candidate(...) calls one argument per line with trailing commas (about lines 97-124): same arguments, same order, same values.",
+    "Wrapping the files array, the importWithSuggestions call, the listTools call, the props helper, the byName[\"prune\"].definition.source toEqual object, and the joinProps cast in parentheses: only line breaks, parentheses and trailing commas were added. Every expect() is unchanged.",
+    "importer-candidates.json: required/unknown arrays collapsed from multi-line to single-line. Same elements, same order. The file still parses as valid JSON at head_sha.",
+    "The +69/-30 size comes from prettier-style expansion of long lines and collapsing of short arrays. It does not indicate a content change."
+  ],
+  "test_gaps": [],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Labeler judged this a pure formatting change by reading both patches line by line. Line ranges in known_non_issues are approximate (taken from hunk headers). Not verified: the repo's formatter config, a test run, later commits touching these files. The test is gated by run(...) and is likely skipped without a model key."
+}

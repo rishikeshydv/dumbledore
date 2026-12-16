@@ -1,0 +1,91 @@
+{
+  "id": "toolsmith-7bf8448f50",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "b7d000aee22833a52d68ea7ee79c478502dc440e",
+  "head_sha": "7bf8448f5051b39fcf98e6f2e459160141c97382",
+  "language": "py",
+  "kind": "positive",
+  "languages_touched": ["py"],
+  "relevant_files": [
+    "importer-python/src/toolsmith_importer/classes.py",
+    "importer-python/src/toolsmith_importer/typehints.py",
+    "importer-python/src/toolsmith_importer/analyzer.py",
+    "importer-python/tests/test_classes.py"
+  ],
+  "relevant_symbols": [
+    "classes.SymbolTable",
+    "SymbolTable.__init__",
+    "SymbolTable._find",
+    "SymbolTable._resolve",
+    "SymbolTable._kind",
+    "SymbolTable._schema",
+    "SymbolTable._enum",
+    "SymbolTable._fields",
+    "SymbolTable._object",
+    "SymbolTable._read_value",
+    "typehints.use_resolver",
+    "typehints._RESOLVER",
+    "typehints.to_json_schema",
+    "analyzer.analyze"
+  ],
+  "relevant_tests": [
+    "importer-python/tests/test_classes.py::test_M9_T3_a_pydantic_model_parameter_becomes_an_object_schema",
+    "importer-python/tests/test_classes.py::test_M9_T3_field_descriptions_and_defaults_come_from_field_calls",
+    "importer-python/tests/test_classes.py::test_M9_T3_the_parameter_default_and_description_still_apply",
+    "importer-python/tests/test_classes.py::test_M9_T3_a_class_that_is_not_a_known_kind_is_still_unsupported",
+    "importer-python/tests/test_classes.py::test_M9_T3_a_class_that_is_not_in_the_upload_is_still_unsupported",
+    "importer-python/tests/test_classes.py::test_M9_T3_the_class_body_is_never_executed"
+  ],
+  "expected_findings": [
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:184-202",
+      "summary": "_fields returns a list and appends the parent's fields first, then the child's. A child that redeclares a parent field produces two entries for the same name. In _object the second overwrites the property, but the first has already been added to `required`. A parent-required field that the child makes optional (or gives a default) stays required. If both are required, `required` lists the name twice, which is invalid JSON Schema.",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:411cb8675fb6124d15629a3b6f78fc5174307d38",
+      "evidence_detail": "Commit 411cb86 ('M9: fixes from the code review') changes _fields to return a dict keyed by name, so a redeclared field replaces the parent's. docs/handoff/M9.md lists it as fixed: 'a child class that redeclares a parent field now replaces it (it used to be listed twice, and a field made optional stayed required)'."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:210-214",
+      "summary": "TypedDict `total` is read only from the class being converted (the leaf) and applied to every inherited field. A `total=False` subclass makes the parent's required keys optional. The reverse also happens: a `total=False` parent's keys become required under a default-total child (see use at lines 245-247).",
+      "severity": "bug",
+      "confidence": "strong",
+      "evidence": "later-fix:411cb8675fb6124d15629a3b6f78fc5174307d38",
+      "evidence_detail": "411cb86 adds a static `_total(cls)` and stores the defining class's total with each field, replacing the single `total` variable. docs/handoff/M9.md: 'a TypedDict's totality is read per defining class (a subclass with total=False no longer makes the parent's keys optional)'."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:260-307",
+      "summary": "_read_value ignores the `init=False` keyword of dataclasses.field(...). A dataclass field declared `b: int = field(init=False, default=5)` is offered as an input property. Passing it makes the constructor raise `TypeError: D.__init__() got an unexpected keyword argument 'b'`. The field is collected unconditionally in _fields at lines 198-202.",
+      "severity": "bug",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "The report's bug 3 was reproduced by running it with `b: int = dataclasses.field(init=False, default=5)` and call `{\"x\":{\"a\":1,\"b\":2}}`. docs/handoff/M9.md ('After verification attempt 1', item 3) says it was fixed. The verifier ran a later state of the code, but the head code has no init handling anywhere in _read_value or _fields, so the defect is present here. The labeler did not read the commit that fixed it."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:75-80",
+      "summary": "Classes are indexed by name from the top-level ClassDef nodes only, with the last definition winning. A later top-level rebinding such as `M = dict` or `def M` is not seen. The importer still describes `M` as the original class while at run time the name is something else (_find at lines 99-102 trusts the index).",
+      "severity": "nit",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt1.md",
+      "evidence_detail": "The report's bug 4 was run: after `@dataclass class M: a: int` then `M = dict`, the schema still showed `a: integer required`. docs/handoff/M9.md item 4 says the fix is to treat such a name as unresolvable ('the name is reassigned after the class'). The verifier tested a later state, but the head index only looks at ClassDef nodes."
+    }
+  ],
+  "known_non_issues": [
+    "Cross-file, relative-import, alias and re-export resolution is absent at head. _find (classes.py:99-102) looks only in the same file. The handoff describes this as a later M9 feature, and the tests at head use single files, so it is not a defect of this commit.",
+    "Base classes written through a module attribute (`base.Base`) are not followed. This was fixed in 411cb86, but it only matters with cross-file imports, which do not exist at head.",
+    "Sandbox-side construction of class arguments (harness.py), the runtime-bound readiness verdict, ToolContext injection and the 500/5000 field limits are all later commits and not part of this diff.",
+    "Class bodies are never executed. The head code only walks the ast, and test_M9_T3_the_class_body_is_never_executed covers this. The verifier also ran hostile classes with no code executed.",
+    "Self-containing or over-deep classes are cut to a plain {'type':'object'} with a note (classes.py:152-156). This is intended and documented."
+  ],
+  "test_gaps": [
+    "test_classes.py has only 6 tests and all of them cover Pydantic BaseModel or negative cases. There are no tests for dataclass, TypedDict (total, Required/NotRequired), NamedTuple or Enum at head, although _kind and _enum implement them.",
+    "No test for inheritance: field order, a redeclared field (the 411cb86 bug) or a TypedDict total mismatch between parent and child.",
+    "No test for nested model, list[Model], dict[str, Model], Optional[Model], self-recursion or the _MAX_DEPTH cut and its warning in analysis.warnings.",
+    "No test for dataclass `field(init=False)`, `default_factory`, Pydantic `alias`, private `_name` skipping, `ClassVar` skipping, or a class docstring truncated at _MAX_DOC.",
+    "No test for Enum edge cases (non-literal values raising UnsupportedTypeError, empty enum).",
+    "No test that the second analyzer call site (_make_candidate), which also gets the resolver in the analyzer.py diff, handles class-typed parameters."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "Findings 1 and 2 are the strongest: a later review-fix commit (411cb86) and the handoff both describe them. Findings 3 and 4 come from a verification report written against a later state of the importer, plus handoff text; the labeler confirmed the head code lacks the handling but did not read the commits that fixed them, and could not confirm which commit that was. Other bugs in the same report (readiness verdict, Sequence/Mapping coercion in harness.py, answer-size cap, TC alias) concern code outside this diff and are excluded. Not checked: the other later M9 commits (c865df4, 306ad19, f01bd72, c6b2c00) for fixes to this file, other possible defects (alias handling, Field(default=None), Optional handling at lines 235-238), and no tests were run."
+}

@@ -1,0 +1,84 @@
+{
+  "id": "toolsmith-fd6ee4f284",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "eef9a6c6c338a9624a3ad8542b2ba41641d0fc63",
+  "head_sha": "fd6ee4f284347b020f9f93d921673f621dc00d7f",
+  "language": "ts",
+  "kind": "positive",
+  "languages_touched": ["ts", "tsx", "js", "sql", "json", "md"],
+  "relevant_files": [
+    "app/src/server/mcp-service.ts",
+    "app/src/server/services.ts",
+    "app/src/server/suggestions-service.ts",
+    "app/src/server/execution/mcp.ts",
+    "app/src/server/db/schema.ts",
+    "app/drizzle/0008_upstream_hash.sql",
+    "app/export-template/server.js",
+    "app/src/app/servers/[serverId]/import-panel.tsx",
+    "app/tests/m8-mcp.test.ts",
+    "app/tests/m8-draft.test.ts"
+  ],
+  "relevant_symbols": [
+    "refreshUpstream",
+    "importFromUpstream",
+    "readUpstream",
+    "importTools",
+    "updateTool",
+    "acceptAllSuggestions",
+    "acceptNewSuggestions",
+    "listUpstreamTools",
+    "withClient",
+    "runMcp",
+    "tools.upstreamHash",
+    "forgetListing"
+  ],
+  "relevant_tests": [
+    "app/tests/m8-mcp.test.ts (describe 'M8 code review: refresh keeps local choices, and the listing has a deadline')",
+    "app/tests/m8-draft.test.ts (test_M8_review_accept_all_leaves_a_drafted_tool_for_a_person_to_accept_alone)"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/server/services.ts:690-690",
+      "summary": "importTools reads the suggestion mark with `suggestions[definition.name]` on a plain `{}`. An upstream tool named constructor, toString, valueOf, hasOwnProperty or isPrototypeOf finds an Object.prototype member and is treated as a suggestion mark. The tool imports as a 'suggested' tool, so it cannot run or be published until a person accepts it. importFromUpstream passes `{}` explicitly (mcp-service.ts:212-219), so every MCP import hits this.",
+      "severity": "bug",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt1.md",
+      "evidence_detail": "Report finding B3 (reproduced by running it, root cause read in the source) names this line: 'services.ts importTools does suggestions[definition.name] on a plain {}'. Fixed later in 40b5bfd by using Object.hasOwn(suggestions, name), with test test_M8_verify_tools_named_like_object_members_import_as_live_tools. The report rates it low severity and says it fails safe (it blocks rather than exposes). The commit touched importTools and the importFromUpstream call, so the code is in scope."
+    },
+    {
+      "location": "app/src/server/mcp-service.ts:343-346",
+      "summary": "refreshUpstream builds `marks` as a plain `{}` keyed by upstream tool name. A tool named `__proto__` sets the prototype instead of an own key, and constructor-style names collide with prototype members, so refresh mishandles such tools in the same way as the importTools lookup above.",
+      "severity": "risk",
+      "confidence": "low",
+      "evidence": "later-fix:40b5bfddb71cb7768c1558803373cd123f10e65f",
+      "evidence_detail": "40b5bfd changes this declaration to `Object.create(null)` with the comment 'No prototype, so a tool named \"__proto__\" is an ordinary entry'. The related test lists __proto__ and expects no suggestions (not run). The head commit rewrote nearby code, but this declaration line was not itself modified in the head commit, so the case is weaker than the importTools one and a reviewer may drop it."
+    },
+    {
+      "location": "app/src/server/mcp-service.ts:76-78",
+      "summary": "A non-string `secret` in the import or refresh input, such as `secret: 5`, is silently treated as 'no credential'. The import proceeds without the credential instead of returning a 400.",
+      "severity": "nit",
+      "confidence": "low",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt1.md",
+      "evidence_detail": "Report finding B6 (trivial). Fixed later in 40b5bfd, which adds a 400 invalid_input check for a non-string secret, with test test_M8_verify_a_secret_that_is_not_a_name_is_refused. At head this is existing readUpstream code that the commit did not change, so it may not count as a defect of this diff."
+    }
+  ],
+  "known_non_issues": [
+    "The M8 verification report says this commit's own changes pass: a local rename or description edit is not seen as an upstream change (upstreamHash), a proposal keeps the local name and authRef, a tool a person removed stays removed, and a pending suggestion is not reported as dropped. It also reports 4 M8 test files with 77 tests passing, and an SSRF, size and time hostile-upstream matrix that passed.",
+    "List deadline (LIST_DEADLINE_MS 60s, min(left, timeoutMs)): the report ran an endless-pages upstream and got upstream_timeout at 30s, so this is verified.",
+    "terminateSession() on the import client and the export server is a no-op on stateless servers, and the report ran the exported project successfully.",
+    "The `last = row?.upstreamHash ?? keyOf(tool.name, existing.definition)` fallback for tools imported before the column existed is deliberate, and the report found no problem with it.",
+    "acceptAllSuggestions now excludes 'drafted' tools and returns per-tool `failed` entries. This is deliberate and tested for the drafted case.",
+    "Report limitations L1-L5 (transformed echoes of the credential, short basic-auth usernames, dotted tool names, no call-time check for dropped tools, credential in a #fragment) and B1, B2, B4 and B5 are in code this commit did not touch, or are product limits, not defects introduced here."
+  ],
+  "test_gaps": [
+    "No test in m8-mcp.test.ts or m8-draft.test.ts covers tools named like Object.prototype members. It was added only after verification ('M8 verification: names that are also names of JavaScript objects').",
+    "acceptAllSuggestions' new try/catch and `failed` list are not exercised. The one new test covers only the drafted-tool exclusion, and no test forces updateTool to throw.",
+    "The export template change (terminateSession in runMcp's finally, server.js and template-source.ts) has no unit test. It is covered only by the M8 walkthrough script per the report.",
+    "The import-panel.tsx forgetListing behavior (clearing the listing and ticks on kind, address or credential change) has no test.",
+    "The chat/page.tsx label change for MCP results has no test.",
+    "Not seen in the new tests: upstreamHash set via importTools and via updateTool clearPending after an accepted update. It is exercised only indirectly through the rename and accept scenario."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "LOW-SIGNAL POSITIVE: kind is positive only because of finding 1 (B3), a low-severity fail-safe defect. A stricter reviewer could reclassify the case as negative. Not verified by running. The labeler read head-state code only for services.ts lines 686-712 and mcp-service.ts lines 47-80, 205-222, 340-347 and 430-446; everything else came from commit patches, the M8 verification report and the 40b5bfd patch (only the first 3,500 characters of three of its file patches were printed). Not checked: PR #1 (head e0ab9eb) for further fixes to this commit's code, docs/handoff/M8.md, and whether claimed test gaps are covered elsewhere in the roughly 1,600-line m8-mcp.test.ts. Locations 690-690 and 343-346 are deliberately narrow and a reviewer may widen them."
+}

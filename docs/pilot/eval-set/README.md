@@ -45,9 +45,23 @@ A fixed collection of labeled PRs used to measure Dumbledore. It is version-pinn
 ## Candidate cases from `rishikeshydv/toolsmith`
 The pilot repo is `rishikeshydv/toolsmith` (see `../PILOT.md`). It has one real PR so far. Cases beyond that are commit pairs (`base_sha` = parent, `head_sha` = commit), picked from the milestone branches and `main` once someone reads the diffs. The `kind` of any case is a guess until it is labeled.
 
-Twenty-one unlabeled candidates (1 real PR, 20 commit pairs) are listed with full SHAs in [`CANDIDATES.md`](CANDIDATES.md). They were drawn from GitHub API metadata only; no diffs were read. A candidate becomes a case once it is labeled and written to `cases/<id>.json`. Labeled cases so far: 0.
+Twenty-one unlabeled candidates (1 real PR, 20 commit pairs) are listed with full SHAs in [`CANDIDATES.md`](CANDIDATES.md). They were drawn from GitHub API metadata only; no diffs were read. A candidate becomes a case once it is labeled and written to `cases/<id>.json`.
 
-That is 21 candidates and 0 labeled cases against the 20 to 30 target below. Each case lists the languages its diff touches. Files in a language with no analyzer are labeled "not analyzed", and expected findings only cover analyzed files.
+**Draft cases so far: 7** (2 with findings that have solid evidence, 2 weak or low-signal positives, 3 negatives). All were labeled by an AI (`labeled_by: "claude (draft, unreviewed)"`) and none has a second reviewer, so none counts as an approved case yet. The M1 verification needs independent human review.
+
+| Case | Kind | Strength |
+|------|------|----------|
+| `toolsmith-7bf8448f50` | positive, 4 findings | findings 1-2 strong (fixed by a later review commit), 3-4 medium |
+| `toolsmith-fd6ee4f284` | positive, 3 findings | low-signal: one low-severity finding with report evidence, two weaker |
+| `toolsmith-pr-1` | positive, 4 findings | weak: all are documented residuals, not new defects |
+| `toolsmith-0402024ac8` | negative | weak negative ("no known defect") |
+| `toolsmith-9be3218af6` | negative | pure formatting, read line by line |
+| `toolsmith-d4dc0ee0f6` | negative | placeholder-only `.env.example`; one unresolved note |
+| `toolsmith-4bedb4d032` | negative | docs-only |
+
+That is 7 draft cases against the 20 to 30 target below. Fourteen candidates remain unlabeled.
+
+**Ground-truth rule used for the drafts:** a finding is listed only if there is independent evidence: a verification report or handoff entry, or a later fix commit. A finding that exists only in the labeler's own reasoning is left out. This keeps labels honest but biases the set toward bugs that the repo's own verification rounds already found, so it will understate what a good reviewer could find. Each case lists the languages its diff touches. Files in a language with no analyzer are labeled "not analyzed", and expected findings only cover analyzed files.
 
 
 ## Size target
@@ -57,3 +71,4 @@ That is 21 candidates and 0 labeled cases against the 20 to 30 target below. Eac
 - 2026-12-16 — Format defined. No cases yet, because the pilot repository is not chosen.
 - 2026-12-16 — Pilot repo changed from `coda` (no PRs) to `toolsmith`. Candidate list now holds open PR #1; the earlier `coda` commit candidates were dropped.
 - 2026-12-16 — Added `CANDIDATES.md` with 21 unlabeled candidates (full SHAs, API metadata only).
+- 2026-12-16 — Added 7 AI-drafted cases in `cases/`, unreviewed. PR #1's live head moved to `2537f49` after the candidate list was written; `toolsmith-pr-1` stays pinned to `e0ab9eb`.

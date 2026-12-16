@@ -1,0 +1,117 @@
+{
+  "id": "toolsmith-pr-1",
+  "repo": "rishikeshydv/toolsmith",
+  "base_sha": "4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392",
+  "head_sha": "e0ab9eb7ad1cb5c4b8e8bf38771dccf8c0891525",
+  "language": "ts+py",
+  "kind": "positive",
+  "languages_touched": ["ts", "py", "md"],
+  "relevant_files": [
+    "app/src/shared/security-score.ts",
+    "app/src/server/draft-service.ts",
+    "app/src/server/importers/python.ts",
+    "app/src/server/services.ts",
+    "app/src/app/api/v1/servers/[serverId]/imports/python/route.ts",
+    "app/src/app/api/v1/servers/[serverId]/imports/python-repo/route.ts",
+    "importer-python/src/toolsmith_importer/analyzer.py",
+    "importer-python/src/toolsmith_importer/classes.py",
+    "importer-python/src/toolsmith_importer/packages.py",
+    "importer-python/src/toolsmith_importer/api.py",
+    "importer-python/src/toolsmith_importer/isolated.py"
+  ],
+  "relevant_symbols": [
+    "requestHoldsCredential",
+    "REQUEST_CREDENTIALS",
+    "PLACEHOLDER",
+    "TOKEN_SHAPES",
+    "containsCredential",
+    "stringsIn",
+    "buildDefinition",
+    "analyzePython",
+    "analyzePythonNow",
+    "prepareRequirements",
+    "INCLUDE_LINE",
+    "_runtime_reasons",
+    "_pin_warnings",
+    "_hidden_imports",
+    "SymbolTable._facts",
+    "SymbolTable._absolute_kind",
+    "SymbolTable._is_own_package",
+    "SymbolTable.beyond_top_imports",
+    "SymbolTable.own_package_imports",
+    "SymbolTable._collect_imports",
+    "_Import.star",
+    "_Value.init",
+    "packages.import_names",
+    "packages.is_available",
+    "packages.is_agent_framework",
+    "_AGENT_FRAMEWORKS"
+  ],
+  "relevant_tests": [
+    "app/tests/m8-draft.test.ts: test_M8_verify_a_placeholder_is_not_mistaken_for_a_credential, test_M8_verify2_more_pasted_credential_forms_are_caught, test_M8_verify2_ordinary_documentation_is_not_mistaken_for_a_credential, test_M8_verify2_a_credential_anywhere_in_the_models_answer_is_not_saved, test_M8_verify3_a_json_credential_in_the_models_answer_is_not_saved, test_M8_verify3_symbol_placeholders_are_not_credentials, test_M8_verify3_yaml_single_quoted_json_and_plain_exports_are_caught",
+    "app/tests/m8-mcp.test.ts (65 added lines: accepting a refresh proposal keeps current name and credential, B8)",
+    "app/tests/m9-import.test.ts: test_M9_V1_the_report_says_which_saved_tools_can_run, test_M9_W1_the_servers_pinned_requirements_go_to_the_importer, test_M9_X5_include_lines_are_not_followed_and_the_report_says_so, test_M9_X5_pins_that_do_not_fit_are_reported_not_dropped_silently",
+    "app/tests/m2-python-client.test.ts",
+    "importer-python/tests/test_m9_attempt2.py (test_M9_W*)",
+    "importer-python/tests/test_m9_attempt3.py: test_M9_X1_* (star imports), test_M9_X2_* (relative above top), test_M9_X3_* (framework names), test_M9_X4_* (own package), test_M9_X5_* (pin lines), test_M9_X6_a_field_call_with_double_star_arguments_is_unsupported",
+    "importer-python/tests/test_m9_attempt1.py",
+    "importer-python/tests/test_class_imports.py",
+    "importer-python/tests/test_readiness.py"
+  ],
+  "expected_findings": [
+    {
+      "location": "app/src/shared/security-score.ts:183-236",
+      "summary": "The pasted-text credential guard is a best-effort regex list. It does not catch a secret split by backslash-newline, percent-encoded key names (api%5Fkey=...), prose ('the password is ...'), or credentials inside code snippets (headers = {'X-API-Key': ...}). Such text goes to the model, and the guard can wrongly refuse harmless text. Edge cases were never run against the head patterns.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M8-verification-attempt3.md",
+      "evidence_detail": "Attempt 3 measured 76% of credential texts caught and 11% of ordinary docs blocked, with the evasions listed. docs/handoff/M8.md at head still lists 'Not caught: prose..., a secret split across a backslash-newline, percent-encoded key names, and credentials inside code snippets'. Mitigations: the vault is the real control, and a drafted tool is only a suggestion."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:899-902",
+      "summary": "A dataclass/pydantic field built with init=bool(0) or any non-literal-False init value is read as a normal constructor input, though the constructor does not take it. Only the literal 'init=False' is recognised.",
+      "severity": "nit",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt3.md",
+      "evidence_detail": "Bug 6 'field(init=bool(0)) still lists the field as an input'. docs/handoff/M9.md attempt 3 item 6: 'Not done: field(init=bool(0)) (contrived)'. Code at head only sets read.init=False when keyword.value is an ast.Constant with value False. Only the '**' form was fixed (lines 892-893)."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/classes.py:278-278",
+      "summary": "Standard-library membership is judged with sys.stdlib_module_names of the importer's own Python. Modules such as msvcrt or tkinter, or modules newer or older than the sandbox's Python, count as available, so a function can be listed as having no missing imports and still fail in the sandbox. The same check is repeated at line 466.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt3.md",
+      "evidence_detail": "Attempt 3 bug 6 / item 5b: 'stdlib judged by importer's Python (msvcrt, tkinter pass)'. docs/handoff/M9.md: 'Not done: the standard library judged by the importer's Python'. Lines 278 and 466 use sys.stdlib_module_names directly."
+    },
+    {
+      "location": "importer-python/src/toolsmith_importer/analyzer.py:489-495",
+      "summary": "A first-party package that is missing from a flat upload cannot be told apart from a third-party library. The tool is saved with the advice 'must be pinned in the server's requirements', which pinning cannot fix, and the function would fail in the sandbox.",
+      "severity": "risk",
+      "confidence": "medium",
+      "evidence": "verification-report:docs/verification/M9-verification-attempt3.md",
+      "evidence_detail": "Attempt 3 D2: metrics_for_question is saved with the pin warning for 'campaign_performance_agent' and 'would fail in the sandbox' (bug 5). Handoff M9 attempt 3 item 4: 'a flat upload cannot be told apart, so campaign_performance_agent there still gets the pin warning'. _is_own_package (classes.py) requires an uploaded folder of that name."
+    }
+  ],
+  "known_non_issues": [
+    "classes.py _facts: 'folders and ref.level > folders' skips relative-import checks for a file at the top of the upload. Intentional ('as before'), because such a file has no parent package anyway.",
+    "security-score.ts REQUEST_CREDENTIALS reuse /g regexes across calls via text.matchAll. matchAll clones the regex, so there is no lastIndex state leak (unlike .test/.exec on a shared /g regex).",
+    "security-score.ts PLACEHOLDER starts with [<{$%[(] and VALUE excludes < > { } $. This is deliberate so symbol placeholders (<password>, $PASSWORD, {{token}}) pass; it fixes verifier B7.",
+    "draft-service.ts stringsIn(raw).some(requestHoldsCredential) replaces JSON.stringify(raw) scanning. It reads each string as written, which fixes B9. It is not a regression.",
+    "python.ts prepareRequirements reassigns the parameter and drops -r/-c lines on purpose. The report now says so, as the handoff and test_M9_X5_include_lines_are_not_followed_and_the_report_says_so state.",
+    "python.ts: the report line reads 'no missing imports found (not a guarantee...)' rather than 'can run'. The wording change is intentional.",
+    "Pydantic is deliberately an ordinary library now, not a special case.",
+    "Old verifier-reported bugs 1-5 and 7 from M9 attempt 3, and the B2/B7/B9 forms from M8 attempt 3, are fixed in e0ab9eb. The verification docs in the diff describe the earlier state."
+  ],
+  "test_gaps": [
+    "No test for percent-encoded key names, backslash-newline splits, prose or code-snippet credentials (the documented 'not caught' forms).",
+    "No test for field(init=bool(0)) or other non-literal init values.",
+    "No test that the stdlib check follows the sandbox's Python rather than the importer's (no test for msvcrt or tkinter, and the verification report's 'Not checked' confirms no Python-version-difference test).",
+    "No test that a flat upload missing its own package gets the misleading 'must be pinned' advice (test_M9_X4 tests the package layout only).",
+    "App vs importer limit mismatch is only tested app-side (m9-import X5 tests); no test that the importer's 400s for more than 100 lines or more than 300 characters still line up with prepareRequirements.",
+    "Pin mapping for pip names not in the table (beyond the cases in test_M9_X5_pin_lines_map_to_import_names) is not covered.",
+    "The routes python/route.ts and python-repo/route.ts passing server.requirements to analyzePython were read by the verifier, not run; the visible tests cover analyzePython, not both route paths."
+  ],
+  "labeled_by": "claude (draft, unreviewed)",
+  "reviewed_by": null,
+  "label_notes": "WEAK POSITIVE: none of the four findings is a freshly demonstrated defect. All are documented open or not-done items in the handoff or verification reports, so the evidence is documentation, not code reasoning; findings 2 and 3 are low severity. If this case should reflect only undocumented defects, set kind to negative and empty expected_findings (the labeler did not fully audit the remaining roughly 1,000 lines of classes.py and analyzer.py). The verification reports inside the diff (attempt 3) were written against commit 78a08fa, not e0ab9eb; the 'leftovers' commit e0ab9eb fixes their bugs and no verifier re-checked those fixes. THE PR HEAD HAS MOVED: PR #1 is now at 2537f49 (38 files, adds sandbox/ changes and a mascot commit). This case stays pinned to e0ab9eb, whose compare against the base shows exactly 30 files; sandbox files in the current PR listing are not part of this case. No later commit exists on main (main is still 4bedb4d), so there is no later-fix evidence. Not done: nothing was run; full test files, isolated.py, api.py and services.ts were not read; test_gaps 5-7 rest on test names and diff stats. Line ranges for classes.py (899-902, 278) and security-score.ts (183-236) were taken from a fetched copy of the head file."
+}
