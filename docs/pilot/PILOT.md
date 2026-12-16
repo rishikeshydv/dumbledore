@@ -35,7 +35,7 @@ Measured through the GitHub API on 2026-12-16, not by cloning, so it reflects `m
 
 **Open PR #1** ("M7-M9: fixes from independent verification, credential guard and importer readiness"): 30 files changed, +2140 / -195, base `4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392`, head `e0ab9eb7ad1cb5c4b8e8bf38771dccf8c0891525`. This is the first real, reproducible evaluation case. It is also small evidence: one PR cannot measure quality, so more cases are needed.
 
-**Consequence:** Only one real PR exists. The milestone branches (`m1-foundation` to `m6-export`) look like stacked work, which may give branch-divergence cases, and commit pairs on `main` can fill the rest. I haven't checked how the branches relate to each other or to `main`.
+**Consequence:** Only one real PR exists. I checked `m6-export` and it is already merged into `main` (0 commits ahead, 77 behind). The history also contains merge commits where `m2-import`, `m3-shape` and `m4-run` were merged into each other, so past branch divergence is visible as merge commits, not as open PRs. Commit pairs on `main` fill the rest of the evaluation set. See `eval-set/CANDIDATES.md` for 21 candidates. I only checked `m6-export`, not the other branches.
 
 **Mixed-language note:** TypeScript dominates, but the repo also has Python (importer), Go (gateway) and shell code. Each file is routed by detected language. A PR that touches a language without an analyzer is reviewed only where analyzers exist, and the result says which files were not analyzed.
 

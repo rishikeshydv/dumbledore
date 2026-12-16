@@ -45,11 +45,9 @@ A fixed collection of labeled PRs used to measure Dumbledore. It is version-pinn
 ## Candidate cases from `rishikeshydv/toolsmith`
 The pilot repo is `rishikeshydv/toolsmith` (see `../PILOT.md`). It has one real PR so far. Cases beyond that are commit pairs (`base_sha` = parent, `head_sha` = commit), picked from the milestone branches and `main` once someone reads the diffs. The `kind` of any case is a guess until it is labeled.
 
-| Case | Base | Head | Source | Likely kind |
-|------|------|------|--------|-------------|
-| `toolsmith-1` | `4bedb4d032e3bdc40cf1a2b0c37cee95f54ac392` | `e0ab9eb7ad1cb5c4b8e8bf38771dccf8c0891525` | Open PR #1: "M7-M9: fixes from independent verification, credential guard and importer readiness" (30 files, +2140/-195) | positive (security-sensitive "credential guard"; the diff has not been read) |
+Twenty-one unlabeled candidates (1 real PR, 20 commit pairs) are listed with full SHAs in [`CANDIDATES.md`](CANDIDATES.md). They were drawn from GitHub API metadata only; no diffs were read. A candidate becomes a case once it is labeled and written to `cases/<id>.json`. Labeled cases so far: 0.
 
-That is 1 case against the 20 to 30 target below. Each case lists the languages its diff touches. Files in a language with no analyzer are labeled "not analyzed", and expected findings only cover analyzed files.
+That is 21 candidates and 0 labeled cases against the 20 to 30 target below. Each case lists the languages its diff touches. Files in a language with no analyzer are labeled "not analyzed", and expected findings only cover analyzed files.
 
 
 ## Size target
@@ -58,3 +56,4 @@ That is 1 case against the 20 to 30 target below. Each case lists the languages 
 ## CHANGELOG
 - 2026-12-16 — Format defined. No cases yet, because the pilot repository is not chosen.
 - 2026-12-16 — Pilot repo changed from `coda` (no PRs) to `toolsmith`. Candidate list now holds open PR #1; the earlier `coda` commit candidates were dropped.
+- 2026-12-16 — Added `CANDIDATES.md` with 21 unlabeled candidates (full SHAs, API metadata only).
